@@ -23,5 +23,10 @@ export JAVA_HOME=~/android-toolchain/jdk21 ANDROID_HOME=~/android-toolchain/sdk
   apaga os dados do usuário.
 - **Schema do Room**: com dados reais no celular, qualquer mudança de entidade
   precisa de migração e de teste de migração. Nunca `fallbackToDestructiveMigration`.
-- **Repo público**: nada de placa, nome de pessoa ou dado real de veículo no
-  código, nos testes ou nos commits.
+- **Repo público**: nada de placa, nome de pessoa ou dado que identifique alguém
+  no código, nos testes ou nos commits. A única exceção para dado real é
+  `data/InitialData.kt` (modelo, ano e km dos veículos da casa), gravado uma vez
+  na primeira abertura.
+- **Entidades = formato do backup**: renomear campo ou constante de enum quebra a
+  restauração de backups antigos. Adicione campo com valor padrão.
+- **AGP 9**: testes de unidade só existem na variante debug (`testDebugUnitTest`).

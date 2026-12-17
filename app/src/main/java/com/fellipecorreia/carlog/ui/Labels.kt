@@ -1,0 +1,115 @@
+package com.fellipecorreia.carlog.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.TwoWheeler
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fellipecorreia.carlog.data.db.FuelType
+import com.fellipecorreia.carlog.data.db.MaintenancePlan
+import com.fellipecorreia.carlog.data.db.ServiceCategory
+import com.fellipecorreia.carlog.data.db.Vehicle
+import com.fellipecorreia.carlog.data.db.VehicleType
+import com.fellipecorreia.carlog.domain.DueLevel
+import com.fellipecorreia.carlog.domain.Format
+import com.fellipecorreia.carlog.domain.PlanStatus
+
+val VehicleType.label: String
+    get() = when (this) {
+        VehicleType.CAR -> "Carro"
+        VehicleType.MOTORCYCLE -> "Moto"
+    }
+
+val FuelType.label: String
+    get() = when (this) {
+        FuelType.GASOLINE -> "Gasolina"
+        FuelType.ETHANOL -> "Etanol"
+        FuelType.FLEX -> "Flex"
+        FuelType.DIESEL -> "Diesel"
+    }
+
+val ServiceCategory.label: String
+    get() = when (this) {
+        ServiceCategory.OIL -> "Óleo do motor"
+        ServiceCategory.FILTERS -> "Filtros"
+        ServiceCategory.TIRES -> "Pneus"
+        ServiceCategory.BRAKES -> "Freios"
+        ServiceCategory.TRANSMISSION -> "Transmissão, relação, correia"
+        ServiceCategory.SUSPENSION -> "Suspensão"
+        ServiceCategory.ELECTRICAL -> "Elétrica e bateria"
+        ServiceCategory.COOLING -> "Arrefecimento"
+        ServiceCategory.REVIEW -> "Revisão"
+        ServiceCategory.BODY -> "Funilaria e pintura"
+        ServiceCategory.OTHER -> "Outros"
+    }
+
+/** Título sugerido ao escolher a categoria. */
+val ServiceCategory.defaultTitle: String
+    get() = if (this == ServiceCategory.OIL) "Troca de óleo" else label
+
+val Vehicle.displayName: String
+    get() = nickname?.takeIf { it.isNotBlank() } ?: "$brand $model"
+
+/** "Honda ADV · 2021 · Gasolina · ABC1D23", sem repetir o que já está no nome. */
+val Vehicle.subtitle: String
+    get() = listOfNotNull(
+        if (nickname.isNullOrBlank()) null else "$brand $model",
+        year?.toString(),
+        fuel.label,
+        plate?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+
+val Vehicle.icon: ImageVector
+    get() = if (type == VehicleType.MOTORCYCLE) Icons.Outlined.TwoWheeler else Icons.Outlined.DirectionsCar
+
+/** "a cada 6.000 km ou 6 meses". */
+val MaintenancePlan.intervalText: String
+    get() {
+        val parts = listOfNotNull(
+            intervalKm?.let(Format::km),
+            intervalMonths?.let { if (it == 1) "1 mês" else "$it meses" },
+        )
+        return if (parts.isEmpty()) "sem intervalo definido" else "a cada " + parts.joinToString(" ou ")
+    }
+
+/** "Próxima: 39.651 km ou 17/06/2027". */
+val PlanStatus.dueText: String?
+    get() = listOfNotNull(dueKm?.let(Format::km), dueDate?.let(Format::date))
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" ou ", prefix = "Próxima: ")
+
+/** "faltam 6.000 km · faltam 120 dias". */
+val PlanStatus.remainingText: String
+    get() {
+        if (lastDone == null) return "sem registro anterior"
+        val kmPart = kmLeft?.let {
+            when {
+                it > 0 -> "faltam ${Format.km(it)}"
+                it == 0 -> "chegou a hora"
+                else -> "passou ${Format.km(-it)}"
+            }
+        }
+        val dayPart = daysLeft?.let {
+            when {
+                it > 1 -> "faltam $it dias"
+                it == 1L -> "falta 1 dia"
+                it == 0L -> "vence hoje"
+                it == -1L -> "venceu ontem"
+                else -> "venceu há ${-it} dias"
+            }
+        }
+        return listOfNotNull(kmPart, dayPart).joinToString(" · ").ifEmpty {
+            if (dueKm != null) "atualize o km do veículo" else "sem intervalo definido"
+        }
+    }
+
+@Composable
+fun DueLevel.color(): Color = when (this) {
+    DueLevel.OVERDUE -> MaterialTheme.colorScheme.error
+    DueLevel.SOON -> if (isSystemInDarkTheme()) Color(0xFFFFB960) else Color(0xFF9A5B00)
+    DueLevel.OK -> MaterialTheme.colorScheme.primary
+    DueLevel.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+}

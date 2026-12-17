@@ -16,20 +16,22 @@
 
 ```
 Vehicle ──┬── OdometerReading   (km ao longo do tempo)
-          ├── ServiceRecord ─── PartItem   (manutenção e peças trocadas)
-          ├── FuelEntry         (abastecimentos)
-          └── MaintenancePlan   (regras de lembrete)
-Attachment → qualquer registro (fotos)
+          ├── ServiceRecord ──┬── PartItem   (manutenção e peças trocadas)
+          │                   └── ServicePlanRef ──┐
+          ├── MaintenancePlan ─────────────────────┘ (regras de lembrete)
+          └── FuelEntry         (abastecimentos — etapa 4)
+Attachment → qualquer registro (fotos — etapa 5)
 ```
 
 | Entidade | Campos principais |
 |---|---|
-| **Vehicle** | tipo (carro/moto), apelido, marca, modelo, ano, placa, combustível, km inicial, foto, arquivado |
+| **Vehicle** | tipo (carro/moto), apelido, marca, modelo, ano, placa, combustível, km na compra, observações |
 | **OdometerReading** | veículo, data, km, origem (manual, abastecimento, serviço) |
 | **ServiceRecord** | veículo, data, km, categoria, título, oficina, mão de obra, observações |
 | **PartItem** | serviço, nome, marca, código, quantidade, preço unitário, posição (ex.: pneu traseiro) |
 | **FuelEntry** | veículo, data, km, litros, preço/litro, total, combustível, tanque cheio, posto |
 | **MaintenancePlan** | veículo, categoria, título, intervalo em km, intervalo em meses, antecedência do aviso |
+| **ServicePlanRef** | quais planos cada manutenção cumpriu (uma troca de óleo pode cumprir "óleo" e "filtro de óleo") |
 | **Attachment** | dono (tipo + id), arquivo no armazenamento interno, data |
 
 Regras:
@@ -38,7 +40,7 @@ Regras:
   serviço também registra uma leitura, então o km se atualiza sozinho.
 - **Consumo** = km rodados ÷ litros, calculado só entre dois abastecimentos de
   **tanque cheio** (somando os parciais do meio).
-- **Próximo vencimento** = última manutenção da mesma categoria + intervalo, em km
+- **Próximo vencimento** = última manutenção marcada para o plano + intervalo, em km
   **ou** em meses, o que vier primeiro. Com a média de km/dia do histórico dá para
   prever a data em que o vencimento por km chega.
 - **Dinheiro** em centavos (`Long`), nunca `Double`. **Datas** em `LocalDate`.
@@ -71,9 +73,9 @@ dados reais no celular, **toda mudança de schema precisa de migração**.
 
 | # | Entrega | Estado |
 |---|---|---|
-| 1 | Projeto, chave, script de release, v0.1.0 instalada pelo Obtainium | em andamento |
-| 2 | Veículos (cadastro e edição), manutenções com peças, km, histórico, **backup e restauração** | |
-| 3 | Planos de manutenção, lembretes e notificações | |
+| 1 | Projeto, chave, script de release, v0.1.0 instalada pelo Obtainium | feito (v0.1.0) |
+| 2 | Veículos (cadastro e edição), manutenções com peças, km, histórico, planos com próximo vencimento, **backup e restauração manuais** | feito (v0.2.0) |
+| 3 | Notificações dos planos e backup automático (WorkManager) | |
 | 4 | Abastecimentos e consumo | |
 | 5 | Fotos de notas e recibos | |
 | 6 | Relatórios e gráficos | |

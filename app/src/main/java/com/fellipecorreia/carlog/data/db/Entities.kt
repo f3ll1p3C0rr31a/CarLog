@@ -1,0 +1,151 @@
+@file:UseSerializers(LocalDateSerializer::class)
+
+package com.fellipecorreia.carlog.data.db
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import java.time.LocalDate
+
+// As entidades também são o formato do backup (JSON). Renomear um campo quebra
+// a restauração de backups antigos: prefira adicionar campo com valor padrão.
+// Os enums são gravados pelo nome, então também não se renomeia uma constante.
+
+enum class VehicleType { CAR, MOTORCYCLE }
+
+enum class FuelType { GASOLINE, ETHANOL, FLEX, DIESEL }
+
+enum class ServiceCategory {
+    OIL, FILTERS, TIRES, BRAKES, TRANSMISSION, SUSPENSION, ELECTRICAL, COOLING, REVIEW, BODY, OTHER,
+}
+
+@Serializable
+@Entity(tableName = "vehicle")
+data class Vehicle(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: VehicleType,
+    val brand: String,
+    val model: String,
+    val year: Int? = null,
+    val nickname: String? = null,
+    val plate: String? = null,
+    val fuel: FuelType = FuelType.FLEX,
+    /** Km de quando o veículo passou a ser acompanhado (ex.: na compra). */
+    val initialOdometerKm: Int? = null,
+    val notes: String? = null,
+)
+
+/** Uma leitura do painel feita à mão. Serviços e abastecimentos têm o próprio km. */
+@Serializable
+@Entity(
+    tableName = "odometer_reading",
+    foreignKeys = [
+        ForeignKey(
+            entity = Vehicle::class, parentColumns = ["id"], childColumns = ["vehicleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("vehicleId")],
+)
+data class OdometerReading(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: Long,
+    val date: LocalDate,
+    val km: Int,
+)
+
+@Serializable
+@Entity(
+    tableName = "service_record",
+    foreignKeys = [
+        ForeignKey(
+            entity = Vehicle::class, parentColumns = ["id"], childColumns = ["vehicleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("vehicleId")],
+)
+data class ServiceRecord(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: Long,
+    val date: LocalDate,
+    /** Nulo para registros antigos em que o km não é conhecido. */
+    val odometerKm: Int? = null,
+    val category: ServiceCategory,
+    val title: String,
+    val shop: String? = null,
+    val laborCents: Long = 0,
+    val notes: String? = null,
+)
+
+@Serializable
+@Entity(
+    tableName = "part_item",
+    foreignKeys = [
+        ForeignKey(
+            entity = ServiceRecord::class, parentColumns = ["id"], childColumns = ["serviceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("serviceId")],
+)
+data class PartItem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val serviceId: Long,
+    val name: String,
+    val brand: String? = null,
+    val partNumber: String? = null,
+    val quantity: Double = 1.0,
+    val unitPriceCents: Long = 0,
+    /** Ex.: "dianteiro", "traseiro esquerdo". */
+    val position: String? = null,
+)
+
+/** Regra de lembrete: "troca de óleo a cada 6.000 km ou 6 meses". */
+@Serializable
+@Entity(
+    tableName = "maintenance_plan",
+    foreignKeys = [
+        ForeignKey(
+            entity = Vehicle::class, parentColumns = ["id"], childColumns = ["vehicleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("vehicleId")],
+)
+data class MaintenancePlan(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: Long,
+    val title: String,
+    val category: ServiceCategory,
+    val intervalKm: Int? = null,
+    val intervalMonths: Int? = null,
+    /** Avisar quando faltar isto ou menos. */
+    val warnKm: Int = 500,
+    val warnDays: Int = 30,
+)
+
+/** Quais planos uma manutenção cumpriu. É daqui que sai a "última vez" de cada plano. */
+@Serializable
+@Entity(
+    tableName = "service_plan",
+    primaryKeys = ["serviceId", "planId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ServiceRecord::class, parentColumns = ["id"], childColumns = ["serviceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = MaintenancePlan::class, parentColumns = ["id"], childColumns = ["planId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("planId")],
+)
+data class ServicePlanRef(
+    val serviceId: Long,
+    val planId: Long,
+)
