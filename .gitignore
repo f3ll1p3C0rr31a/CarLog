@@ -1,0 +1,18 @@
+# Build
+.gradle/
+.kotlin/
+build/
+/captures
+*.apk
+*.aab
+
+# Máquina local
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Chave de assinatura: NUNCA versionar. Cópia guardada fora da máquina (ver README).
+keystore.properties
+*.keystore
+*.jks

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Só cobre o instante antes do Compose desenhar; as cores do app vêm do CarLogTheme. -->
+    <style name="Theme.CarLog" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
