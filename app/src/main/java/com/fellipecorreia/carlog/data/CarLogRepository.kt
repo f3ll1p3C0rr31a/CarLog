@@ -155,18 +155,21 @@ class CarLogRepository(
     // Dados iniciais
 
     /**
-     * Grava [InitialData] uma única vez na vida da instalação, e só se o banco
-     * estiver vazio. Depois disso, apagar os veículos não os traz de volta.
+     * Roda os passos de [InitialData] que esta instalação ainda não rodou, cada
+     * um uma única vez. Apagar um registro criado por eles não o traz de volta.
      */
     suspend fun applyInitialDataIfNeeded() {
-        if (prefs.getBoolean(KEY_INITIAL_DATA, false)) return
-        db.withTransaction {
-            if (vehicleDao.count() == 0) InitialData.insert(db)
+        // A v0.2.0 gravava só um "já rodou", que equivale ao passo 1.
+        val legacy = if (prefs.getBoolean(KEY_INITIAL_DATA_LEGACY, false)) 1 else 0
+        val done = prefs.getInt(KEY_INITIAL_DATA_STEPS, legacy)
+        InitialData.steps.withIndex().drop(done).forEach { (index, step) ->
+            db.withTransaction { step(db) }
+            prefs.edit { putInt(KEY_INITIAL_DATA_STEPS, index + 1) }
         }
-        prefs.edit { putBoolean(KEY_INITIAL_DATA, true) }
     }
 
     private companion object {
-        const val KEY_INITIAL_DATA = "initial_data_applied"
+        const val KEY_INITIAL_DATA_LEGACY = "initial_data_applied"
+        const val KEY_INITIAL_DATA_STEPS = "initial_data_steps"
     }
 }

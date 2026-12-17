@@ -21,6 +21,9 @@ interface VehicleDao {
     @Query("SELECT * FROM vehicle WHERE id = :id")
     suspend fun get(id: Long): Vehicle?
 
+    @Query("SELECT * FROM vehicle ORDER BY id")
+    suspend fun getAll(): List<Vehicle>
+
     @Query("SELECT COUNT(*) FROM vehicle")
     suspend fun count(): Int
 
@@ -94,6 +97,9 @@ interface ServiceDao {
 
     @Query("SELECT * FROM service_record WHERE id = :id")
     suspend fun get(id: Long): ServiceRecord?
+
+    @Query("SELECT COUNT(*) FROM service_record WHERE vehicleId = :vehicleId AND category = :category AND date = :date")
+    suspend fun countOn(vehicleId: Long, category: ServiceCategory, date: LocalDate): Int
 
     @Query("SELECT * FROM part_item WHERE serviceId = :serviceId ORDER BY id")
     suspend fun getParts(serviceId: Long): List<PartItem>

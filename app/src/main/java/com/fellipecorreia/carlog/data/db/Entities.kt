@@ -18,8 +18,11 @@ enum class VehicleType { CAR, MOTORCYCLE }
 
 enum class FuelType { GASOLINE, ETHANOL, FLEX, DIESEL }
 
+// A ordem aqui é a ordem do menu. Constante nova vai antes de OTHER; o banco e
+// o backup guardam o nome, não a posição.
 enum class ServiceCategory {
-    OIL, FILTERS, TIRES, BRAKES, TRANSMISSION, SUSPENSION, ELECTRICAL, COOLING, REVIEW, BODY, OTHER,
+    OIL, FILTERS, TIRES, BRAKES, ENGINE, TRANSMISSION, SUSPENSION, ELECTRICAL, COOLING, REVIEW, BODY,
+    ACCESSORIES, OTHER,
 }
 
 @Serializable

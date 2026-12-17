@@ -37,12 +37,14 @@ val ServiceCategory.label: String
         ServiceCategory.FILTERS -> "Filtros"
         ServiceCategory.TIRES -> "Pneus"
         ServiceCategory.BRAKES -> "Freios"
+        ServiceCategory.ENGINE -> "Motor"
         ServiceCategory.TRANSMISSION -> "Transmissão, relação, correia"
         ServiceCategory.SUSPENSION -> "Suspensão"
         ServiceCategory.ELECTRICAL -> "Elétrica e bateria"
         ServiceCategory.COOLING -> "Arrefecimento"
         ServiceCategory.REVIEW -> "Revisão"
         ServiceCategory.BODY -> "Funilaria e pintura"
+        ServiceCategory.ACCESSORIES -> "Acessórios"
         ServiceCategory.OTHER -> "Outros"
     }
 

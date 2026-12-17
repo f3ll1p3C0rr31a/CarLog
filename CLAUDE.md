@@ -25,8 +25,10 @@ export JAVA_HOME=~/android-toolchain/jdk21 ANDROID_HOME=~/android-toolchain/sdk
   precisa de migração e de teste de migração. Nunca `fallbackToDestructiveMigration`.
 - **Repo público**: nada de placa, nome de pessoa ou dado que identifique alguém
   no código, nos testes ou nos commits. A única exceção para dado real é
-  `data/InitialData.kt` (modelo, ano e km dos veículos da casa), gravado uma vez
-  na primeira abertura.
+  `data/InitialData.kt` (veículos da casa e histórico anterior ao app: modelo,
+  ano, km, peças e preços; sem número de pedido). Ele roda em passos numerados,
+  cada um uma vez por instalação: dado novo vira passo novo no fim da lista, e
+  um passo já publicado não se altera.
 - **Entidades = formato do backup**: renomear campo ou constante de enum quebra a
   restauração de backups antigos. Adicione campo com valor padrão.
 - **AGP 9**: testes de unidade só existem na variante debug (`testDebugUnitTest`).

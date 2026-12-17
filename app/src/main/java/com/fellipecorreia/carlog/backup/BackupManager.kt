@@ -39,8 +39,11 @@ data class BackupSummary(val vehicles: Int, val services: Int)
 object BackupCodec {
     const val APP_ID = "CarLog"
 
-    /** Suba ao mudar o formato de um jeito que versões antigas não entendam. */
-    const val FORMAT = 1
+    /**
+     * Suba ao mudar o formato de um jeito que versões antigas não entendam.
+     * 2 (v0.2.1): categorias ENGINE e ACCESSORIES.
+     */
+    const val FORMAT = 2
 
     private val json = Json {
         prettyPrint = true

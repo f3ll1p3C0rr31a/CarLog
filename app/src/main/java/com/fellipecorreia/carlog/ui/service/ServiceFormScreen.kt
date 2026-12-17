@@ -56,11 +56,20 @@ import java.time.LocalDate
 import kotlin.math.roundToLong
 
 /** Uma linha editável de peça; os valores ficam como texto até salvar. */
-class PartForm(name: String = "", brand: String = "", quantity: String = "1", unitPrice: String = "") {
+class PartForm(
+    name: String = "",
+    brand: String = "",
+    quantity: String = "1",
+    unitPrice: String = "",
+    position: String = "",
+    partNumber: String = "",
+) {
     var name by mutableStateOf(name)
     var brand by mutableStateOf(brand)
     var quantity by mutableStateOf(quantity)
     var unitPrice by mutableStateOf(unitPrice)
+    var position by mutableStateOf(position)
+    var partNumber by mutableStateOf(partNumber)
 }
 
 class ServiceFormViewModel(
@@ -110,6 +119,8 @@ class ServiceFormViewModel(
                                 brand = it.brand.orEmpty(),
                                 quantity = Format.decimalInput(it.quantity),
                                 unitPrice = Format.moneyInput(it.unitPriceCents),
+                                position = it.position.orEmpty(),
+                                partNumber = it.partNumber.orEmpty(),
                             )
                         },
                     )
@@ -173,8 +184,10 @@ class ServiceFormViewModel(
                 serviceId = serviceId,
                 name = p.name.trim(),
                 brand = p.brand.trim().ifEmpty { null },
+                partNumber = p.partNumber.trim().ifEmpty { null },
                 quantity = quantity,
                 unitPriceCents = price,
+                position = p.position.trim().ifEmpty { null },
             )
         }
         val record = ServiceRecord(
@@ -305,6 +318,13 @@ private fun PartEditor(part: PartForm, onRemove: () -> Unit) {
                 part.brand, { part.brand = it }, "Marca (opcional)",
                 capitalization = KeyboardCapitalization.Words,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormTextField(part.position, { part.position = it }, "Posição (opcional)", Modifier.weight(1f))
+                FormTextField(
+                    part.partNumber, { part.partNumber = it }, "Código (opcional)", Modifier.weight(1f),
+                    capitalization = KeyboardCapitalization.Characters,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormTextField(
                     part.quantity, { part.quantity = it }, "Qtd.", Modifier.weight(0.4f),
