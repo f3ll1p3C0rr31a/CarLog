@@ -3,7 +3,11 @@
 App Android pessoal para controlar a manutenção de carros e motos: trocas de
 óleo, pneus, revisões, peças trocadas, abastecimentos e gastos.
 
-- Os dados ficam **só no celular** (sem servidor, sem conta), com backup por arquivo.
+- Os dados ficam **só no celular** (sem servidor, sem conta), com backup
+  automático diário num arquivo `.zip` (dados + anexos) na pasta que você escolher.
+- Manutenções com peças, notas e recibos anexados (foto ou PDF); documentos do
+  veículo; lembretes por km ou data, com notificação; abastecimentos e consumo;
+  relatórios de gastos e exportação para planilha.
 - Kotlin + Jetpack Compose (Material 3).
 - Plano e modelo de dados: [`docs/PLANO.md`](docs/PLANO.md).
 
@@ -24,6 +28,7 @@ Gradle, então aponte para o toolchain:
 export JAVA_HOME=~/android-toolchain/jdk21 ANDROID_HOME=~/android-toolchain/sdk
 ./gradlew assembleDebug          # APK de teste (instala como "CarLog" com id .debug)
 ./gradlew testDebugUnitTest      # testes
+./gradlew connectedDebugAndroidTest   # teste de migração do banco (emulador ou celular ligado)
 ```
 
 A build de debug tem outro `applicationId` (`com.fellipecorreia.carlog.debug`),

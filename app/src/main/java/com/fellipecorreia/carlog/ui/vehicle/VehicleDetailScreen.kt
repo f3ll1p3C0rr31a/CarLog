@@ -2,6 +2,7 @@
 
 package com.fellipecorreia.carlog.ui.vehicle
 
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
@@ -32,32 +35,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.fellipecorreia.carlog.data.AttachmentDraft
+import com.fellipecorreia.carlog.data.AttachmentStore
 import com.fellipecorreia.carlog.data.CarLogRepository
 import com.fellipecorreia.carlog.data.HistoryItem
 import com.fellipecorreia.carlog.data.VehicleDetail
 import com.fellipecorreia.carlog.data.VehicleOverview
+import com.fellipecorreia.carlog.data.db.Attachment
 import com.fellipecorreia.carlog.data.db.OdometerReading
+import com.fellipecorreia.carlog.domain.Consumption
 import com.fellipecorreia.carlog.domain.Format
+import com.fellipecorreia.carlog.domain.FuelStat
 import com.fellipecorreia.carlog.domain.Parse
 import com.fellipecorreia.carlog.domain.PlanStatus
 import com.fellipecorreia.carlog.ui.carLogViewModel
 import com.fellipecorreia.carlog.ui.color
+import com.fellipecorreia.carlog.ui.components.AttachmentSection
+import com.fellipecorreia.carlog.ui.components.AttachmentViewer
 import com.fellipecorreia.carlog.ui.components.BackButton
 import com.fellipecorreia.carlog.ui.components.ConfirmDialog
 import com.fellipecorreia.carlog.ui.components.DateField
@@ -76,10 +92,34 @@ import java.time.LocalDate
 
 class VehicleDetailViewModel(
     private val repository: CarLogRepository,
+    private val files: AttachmentStore,
     private val vehicleId: Long,
 ) : ViewModel() {
     val detail: StateFlow<VehicleDetail?> = repository.observeVehicleDetail(vehicleId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    var importing by mutableStateOf(false)
+        private set
+    var documentError by mutableStateOf<String?>(null)
+        private set
+
+    fun addDocument(uri: Uri) {
+        viewModelScope.launch {
+            importing = true
+            documentError = null
+            try {
+                repository.addVehicleDocument(vehicleId, files.import(uri), title = null)
+            } catch (e: Exception) {
+                documentError = "Não foi possível anexar: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    fun deleteDocument(id: Long) {
+        viewModelScope.launch { repository.deleteAttachment(id) }
+    }
 
     fun addReading(km: Int, date: LocalDate) {
         viewModelScope.launch { repository.addReading(vehicleId, km, date) }
@@ -99,11 +139,15 @@ fun VehicleDetailScreen(
     onOpenService: (Long) -> Unit,
     onAddPlan: () -> Unit,
     onOpenPlan: (Long) -> Unit,
+    onAddFuel: () -> Unit,
+    onOpenFuel: (Long) -> Unit,
 ) {
-    val viewModel = carLogViewModel { VehicleDetailViewModel(it.repository, vehicleId) }
+    val viewModel = carLogViewModel { VehicleDetailViewModel(it.repository, it.files, vehicleId) }
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     var showKmDialog by remember { mutableStateOf(false) }
     var readingToDelete by remember { mutableStateOf<OdometerReading?>(null) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_SERVICES) }
+    var viewing by remember { mutableStateOf<Attachment?>(null) }
 
     Scaffold(
         topBar = {
@@ -118,11 +162,18 @@ fun VehicleDetailScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddService,
-                icon = { Icon(Icons.Outlined.Build, contentDescription = null) },
-                text = { Text("Manutenção") },
-            )
+            when (tab) {
+                TAB_SERVICES -> ExtendedFloatingActionButton(
+                    onClick = onAddService,
+                    icon = { Icon(Icons.Outlined.Build, contentDescription = null) },
+                    text = { Text("Manutenção") },
+                )
+                TAB_FUEL -> ExtendedFloatingActionButton(
+                    onClick = onAddFuel,
+                    icon = { Icon(Icons.Outlined.LocalGasStation, contentDescription = null) },
+                    text = { Text("Abastecimento") },
+                )
+            }
         },
     ) { padding ->
         val current = detail ?: return@Scaffold
@@ -134,6 +185,47 @@ fun VehicleDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { HeaderCard(current.overview, onUpdateKm = { showKmDialog = true }) }
+
+            item {
+                PrimaryTabRow(selectedTabIndex = tab) {
+                    TABS.forEachIndexed { index, label ->
+                        Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
+                    }
+                }
+            }
+
+            when (tab) {
+                TAB_FUEL -> {
+                    item { ConsumptionCard(current.fuel) }
+                    if (current.fuel.stats.isEmpty()) {
+                        item { Hint("Nenhum abastecimento ainda. Use o botão \"Abastecimento\".") }
+                    }
+                    items(current.fuel.stats, key = { "f-${it.entry.id}" }) { stat ->
+                        FuelCard(stat, onClick = { onOpenFuel(stat.entry.id) })
+                    }
+                    return@LazyColumn
+                }
+                TAB_DOCUMENTS -> {
+                    item {
+                        Hint(
+                            "Contrato de compra, documento do veículo, manual, apólice do seguro. " +
+                                "Notas e recibos de uma manutenção ficam na própria manutenção.",
+                        )
+                    }
+                    item {
+                        AttachmentSection(
+                            current.documents.map { AttachmentDraft(it.fileName, it.title) },
+                            busy = viewModel.importing,
+                            onAdd = viewModel::addDocument,
+                            onOpen = { draft -> viewing = current.documents.find { it.fileName == draft.fileName } },
+                        )
+                    }
+                    viewModel.documentError?.let { message ->
+                        item { Text(message, color = MaterialTheme.colorScheme.error) }
+                    }
+                    return@LazyColumn
+                }
+            }
 
             item { SectionHeader("Manutenções programadas", actionLabel = "Plano", onAction = onAddPlan) }
             if (current.overview.plans.isEmpty()) {
@@ -167,6 +259,17 @@ fun VehicleDetailScreen(
                 }
             }
         }
+    }
+
+    viewing?.let { attachment ->
+        AttachmentViewer(
+            AttachmentDraft(attachment.fileName, attachment.title),
+            onDismiss = { viewing = null },
+            onDelete = {
+                viewModel.deleteDocument(attachment.id)
+                viewing = null
+            },
+        )
     }
 
     if (showKmDialog) {
@@ -306,12 +409,112 @@ private fun ServiceCard(item: HistoryItem.Service, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.outline,
                 )
             }
-            if (item.totalCents > 0) {
-                Text(Format.money(item.totalCents), style = MaterialTheme.typography.bodyMedium)
+            Column(horizontalAlignment = Alignment.End) {
+                if (item.totalCents > 0) {
+                    Text(Format.money(item.totalCents), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (item.attachmentCount > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.AttachFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.outline,
+                        )
+                        Text(
+                            item.attachmentCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.semantics {
+                                contentDescription = "${item.attachmentCount} anexo(s)"
+                            },
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun ConsumptionCard(fuel: Consumption) {
+    val average = fuel.averageKmPerLiter
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Consumo médio", style = MaterialTheme.typography.titleSmall)
+            if (average == null) {
+                Text(
+                    "Aparece a partir do segundo abastecimento com tanque cheio.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(Format.kmPerLiter(average), style = MaterialTheme.typography.headlineMedium)
+                if (fuel.averageByFuel.size > 1) {
+                    Text(
+                        fuel.averageByFuel.entries.joinToString(" · ") { (type, value) ->
+                            "${type.label}: ${Format.kmPerLiter(value)}"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                fuel.centsPerKm?.let {
+                    Text(
+                        "Combustível: ${Format.moneyPerKm(it)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (fuel.stats.isNotEmpty()) {
+                Text(
+                    "${Format.liters(fuel.totalLiters)} · ${Format.money(fuel.totalCents)} em ${fuel.stats.size} abastecimento(s)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FuelCard(stat: FuelStat, onClick: () -> Unit) {
+    val entry = stat.entry
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${Format.date(entry.date)} · ${Format.km(entry.odometerKm)}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    listOfNotNull(
+                        entry.fuel.label,
+                        Format.liters(entry.liters),
+                        Format.pricePerLiter(entry.totalCents / 100.0 / entry.liters),
+                        if (entry.fullTank) null else "parcial",
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                entry.station?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Format.money(entry.totalCents), style = MaterialTheme.typography.bodyMedium)
+                stat.kmPerLiter?.let {
+                    Text(Format.kmPerLiter(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+private const val TAB_SERVICES = 0
+private const val TAB_FUEL = 1
+private const val TAB_DOCUMENTS = 2
+private val TABS = listOf("Manutenção", "Combustível", "Documentos")
 
 @Composable
 private fun KmRow(reading: OdometerReading, onClick: () -> Unit) {

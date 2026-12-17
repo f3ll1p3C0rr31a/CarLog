@@ -1,5 +1,6 @@
 package com.fellipecorreia.carlog.ui.service
 
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fellipecorreia.carlog.data.AttachmentDraft
+import com.fellipecorreia.carlog.data.AttachmentStore
 import com.fellipecorreia.carlog.data.CarLogRepository
 import com.fellipecorreia.carlog.data.db.MaintenancePlan
 import com.fellipecorreia.carlog.data.db.PartItem
@@ -42,6 +45,8 @@ import com.fellipecorreia.carlog.data.db.ServiceRecord
 import com.fellipecorreia.carlog.domain.Format
 import com.fellipecorreia.carlog.domain.Parse
 import com.fellipecorreia.carlog.ui.carLogViewModel
+import com.fellipecorreia.carlog.ui.components.AttachmentSection
+import com.fellipecorreia.carlog.ui.components.AttachmentViewer
 import com.fellipecorreia.carlog.ui.components.ConfirmDialog
 import com.fellipecorreia.carlog.ui.components.DateField
 import com.fellipecorreia.carlog.ui.components.FormError
@@ -74,6 +79,7 @@ class PartForm(
 
 class ServiceFormViewModel(
     private val repository: CarLogRepository,
+    private val files: AttachmentStore,
     private val vehicleId: Long,
     private val serviceId: Long,
 ) : ViewModel() {
@@ -87,6 +93,9 @@ class ServiceFormViewModel(
     var labor by mutableStateOf("")
     var notes by mutableStateOf("")
     val parts = mutableStateListOf<PartForm>()
+    val attachments = mutableStateListOf<AttachmentDraft>()
+    var importing by mutableStateOf(false)
+        private set
     var plans by mutableStateOf<List<MaintenancePlan>>(emptyList())
         private set
     var selectedPlanIds by mutableStateOf<Set<Long>>(emptySet())
@@ -125,6 +134,7 @@ class ServiceFormViewModel(
                         },
                     )
                     selectedPlanIds = s.planIds
+                    attachments.addAll(s.attachments.map { AttachmentDraft(it.fileName, it.title) })
                 }
             }
             loaded = true
@@ -153,6 +163,24 @@ class ServiceFormViewModel(
         parts.remove(part)
     }
 
+    fun addAttachment(uri: Uri) {
+        viewModelScope.launch {
+            importing = true
+            try {
+                attachments.add(AttachmentDraft(files.import(uri)))
+            } catch (e: Exception) {
+                fail("Não foi possível anexar: ${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    /** O arquivo só é apagado ao salvar; cancelar o formulário mantém tudo como estava. */
+    fun removeAttachment(item: AttachmentDraft) {
+        attachments.remove(item)
+    }
+
     /** Null se algum valor digitado for inválido. */
     val totalCents: Long?
         get() {
@@ -168,7 +196,7 @@ class ServiceFormViewModel(
     }
 
     fun save(onSaved: () -> Unit) {
-        if (saving) return
+        if (saving || importing) return
         if (title.isBlank()) return fail("Informe um título.")
         val kmValue = km.takeIf { it.isNotBlank() }?.let { Parse.km(it) ?: return fail("Km inválido.") }
         val laborCents = labor.takeIf { it.isNotBlank() }
@@ -206,7 +234,7 @@ class ServiceFormViewModel(
         saving = true
         error = null
         viewModelScope.launch {
-            repository.saveService(record, partItems, planIds)
+            repository.saveService(record, partItems, planIds, attachments.toList())
             onSaved()
         }
     }
@@ -225,8 +253,9 @@ class ServiceFormViewModel(
 
 @Composable
 fun ServiceFormScreen(vehicleId: Long, serviceId: Long, onDone: () -> Unit) {
-    val vm = carLogViewModel { ServiceFormViewModel(it.repository, vehicleId, serviceId) }
+    val vm = carLogViewModel { ServiceFormViewModel(it.repository, it.files, vehicleId, serviceId) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<AttachmentDraft?>(null) }
 
     FormScaffold(
         title = if (vm.isNew) "Nova manutenção" else "Editar manutenção",
@@ -279,6 +308,13 @@ fun ServiceFormScreen(vehicleId: Long, serviceId: Long, onDone: () -> Unit) {
                 }
             }
 
+            Text(
+                "Notas, recibos e fotos",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            AttachmentSection(vm.attachments, vm.importing, onAdd = vm::addAttachment, onOpen = { viewing = it })
+
             FormTextField(vm.notes, { vm.notes = it }, "Observações", singleLine = false)
 
             Text(
@@ -290,10 +326,21 @@ fun ServiceFormScreen(vehicleId: Long, serviceId: Long, onDone: () -> Unit) {
         }
     }
 
+    viewing?.let { item ->
+        AttachmentViewer(
+            item,
+            onDismiss = { viewing = null },
+            onDelete = {
+                vm.removeAttachment(item)
+                viewing = null
+            },
+        )
+    }
+
     if (confirmDelete) {
         ConfirmDialog(
             title = "Excluir manutenção?",
-            text = "Apaga o registro e as peças dele. Não dá para desfazer.",
+            text = "Apaga o registro, as peças e os anexos dele. Não dá para desfazer.",
             confirmLabel = "Excluir",
             onConfirm = {
                 confirmDelete = false
@@ -319,9 +366,9 @@ private fun PartEditor(part: PartForm, onRemove: () -> Unit) {
                 capitalization = KeyboardCapitalization.Words,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormTextField(part.position, { part.position = it }, "Posição (opcional)", Modifier.weight(1f))
+                FormTextField(part.position, { part.position = it }, "Posição", Modifier.weight(1f))
                 FormTextField(
-                    part.partNumber, { part.partNumber = it }, "Código (opcional)", Modifier.weight(1f),
+                    part.partNumber, { part.partNumber = it }, "Código", Modifier.weight(1f),
                     capitalization = KeyboardCapitalization.Characters,
                 )
             }

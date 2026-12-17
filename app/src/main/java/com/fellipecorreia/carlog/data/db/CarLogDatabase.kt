@@ -1,6 +1,7 @@
 package com.fellipecorreia.carlog.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -19,9 +20,15 @@ import androidx.room.TypeConverters
         PartItem::class,
         MaintenancePlan::class,
         ServicePlanRef::class,
+        FuelEntry::class,
+        Attachment::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [
+        // 1 -> 2 (v0.3.0): tabelas novas de abastecimento e de fotos.
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class CarLogDatabase : RoomDatabase() {
@@ -29,6 +36,7 @@ abstract class CarLogDatabase : RoomDatabase() {
     abstract fun odometerDao(): OdometerDao
     abstract fun serviceDao(): ServiceDao
     abstract fun planDao(): PlanDao
+    abstract fun fuelDao(): FuelDao
     abstract fun backupDao(): BackupDao
 
     companion object {

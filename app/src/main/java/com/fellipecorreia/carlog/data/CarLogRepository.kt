@@ -3,15 +3,21 @@ package com.fellipecorreia.carlog.data
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.room.withTransaction
+import com.fellipecorreia.carlog.data.db.Attachment
 import com.fellipecorreia.carlog.data.db.CarLogDatabase
+import com.fellipecorreia.carlog.data.db.FuelEntry
 import com.fellipecorreia.carlog.data.db.MaintenancePlan
+import com.fellipecorreia.carlog.data.db.OdometerPoint
 import com.fellipecorreia.carlog.data.db.OdometerReading
 import com.fellipecorreia.carlog.data.db.PartItem
 import com.fellipecorreia.carlog.data.db.ServicePlanRef
 import com.fellipecorreia.carlog.data.db.ServiceRecord
 import com.fellipecorreia.carlog.data.db.Vehicle
+import com.fellipecorreia.carlog.domain.Consumption
+import com.fellipecorreia.carlog.domain.Expense
 import com.fellipecorreia.carlog.domain.LastDone
 import com.fellipecorreia.carlog.domain.PlanStatus
+import com.fellipecorreia.carlog.domain.consumption
 import com.fellipecorreia.carlog.domain.planStatus
 import com.fellipecorreia.carlog.domain.urgencyOrder
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +37,7 @@ sealed interface HistoryItem {
     val date: LocalDate
     val km: Int?
 
-    data class Service(val record: ServiceRecord, val totalCents: Long) : HistoryItem {
+    data class Service(val record: ServiceRecord, val totalCents: Long, val attachmentCount: Int) : HistoryItem {
         override val date: LocalDate get() = record.date
         override val km: Int? get() = record.odometerKm
     }
@@ -45,23 +51,38 @@ sealed interface HistoryItem {
 data class VehicleDetail(
     val overview: VehicleOverview,
     val history: List<HistoryItem>,
+    /** Só manutenções; o combustível está em [fuel]. */
     val totalSpentCents: Long,
+    val fuel: Consumption,
+    val documents: List<Attachment>,
 )
 
 data class ServiceWithDetails(
     val record: ServiceRecord,
     val parts: List<PartItem>,
     val planIds: Set<Long>,
+    val attachments: List<Attachment>,
+)
+
+/** Anexo num formulário, antes de salvar. */
+data class AttachmentDraft(val fileName: String, val title: String? = null)
+
+data class ReportInput(
+    val vehicles: List<Vehicle>,
+    val expenses: List<Expense>,
+    val points: List<OdometerPoint>,
 )
 
 class CarLogRepository(
     private val db: CarLogDatabase,
     private val prefs: SharedPreferences,
+    private val files: AttachmentStore,
 ) {
     private val vehicleDao = db.vehicleDao()
     private val odometerDao = db.odometerDao()
     private val serviceDao = db.serviceDao()
     private val planDao = db.planDao()
+    private val fuelDao = db.fuelDao()
 
     fun observeOverviews(): Flow<List<VehicleOverview>> = combine(
         vehicleDao.observeAll(),
@@ -92,13 +113,33 @@ class CarLogRepository(
         serviceDao.observeForVehicle(vehicleId),
         serviceDao.observePartsCost(vehicleId),
         odometerDao.observeForVehicle(vehicleId),
-    ) { overview, services, costs, readings ->
+        combine(
+            fuelDao.observeForVehicle(vehicleId),
+            serviceDao.observeAttachmentCounts(),
+            serviceDao.observeVehicleDocuments(vehicleId),
+            ::Triple,
+        ),
+    ) { overview, services, costs, readings, (fuel, attachmentCounts, documents) ->
         if (overview == null) return@combine null
         val partsByService = costs.associate { it.serviceId to it.partsCents }
-        val serviceItems = services.map { HistoryItem.Service(it, it.laborCents + (partsByService[it.id] ?: 0)) }
+        val countByService = attachmentCounts.associate { it.serviceId to it.count }
+        val serviceItems = services.map {
+            HistoryItem.Service(it, it.laborCents + (partsByService[it.id] ?: 0), countByService[it.id] ?: 0)
+        }
         val history = (serviceItems + readings.map { HistoryItem.Km(it) })
             .sortedWith(compareByDescending<HistoryItem> { it.date }.thenByDescending { it.km ?: 0 })
-        VehicleDetail(overview, history, serviceItems.sumOf { it.totalCents })
+        VehicleDetail(overview, history, serviceItems.sumOf { it.totalCents }, consumption(fuel), documents)
+    }
+
+    fun observeReportInput(): Flow<ReportInput> = combine(
+        vehicleDao.observeAll(),
+        serviceDao.observeTotals(),
+        fuelDao.observeAll(),
+        vehicleDao.observeOdometerPoints(),
+    ) { vehicles, services, fuel, points ->
+        val expenses = services.map { Expense(it.vehicleId, it.date, it.totalCents, it.category) } +
+            fuel.map { Expense(it.vehicleId, it.date, it.totalCents, null) }
+        ReportInput(vehicles, expenses, points)
     }
 
     suspend fun currentKm(vehicleId: Long): Int? =
@@ -111,8 +152,12 @@ class CarLogRepository(
     suspend fun saveVehicle(vehicle: Vehicle): Long =
         if (vehicle.id == 0L) vehicleDao.insert(vehicle) else vehicle.id.also { vehicleDao.update(vehicle) }
 
-    /** Apaga o veículo e, em cascata, todo o histórico dele. */
-    suspend fun deleteVehicle(id: Long) = vehicleDao.delete(id)
+    /** Apaga o veículo e, em cascata, todo o histórico e os anexos dele. */
+    suspend fun deleteVehicle(id: Long) {
+        val names = serviceDao.attachmentNamesForVehicle(id)
+        vehicleDao.delete(id)
+        deleteUnreferenced(names)
+    }
 
     // Km
 
@@ -126,20 +171,87 @@ class CarLogRepository(
 
     suspend fun getService(id: Long): ServiceWithDetails? {
         val record = serviceDao.get(id) ?: return null
-        return ServiceWithDetails(record, serviceDao.getParts(id), serviceDao.getPlanIds(id).toSet())
+        return ServiceWithDetails(
+            record,
+            serviceDao.getParts(id),
+            serviceDao.getPlanIds(id).toSet(),
+            serviceDao.getAttachments(id),
+        )
     }
 
-    suspend fun saveService(record: ServiceRecord, parts: List<PartItem>, planIds: Set<Long>): Long =
-        db.withTransaction {
+    suspend fun saveService(
+        record: ServiceRecord,
+        parts: List<PartItem>,
+        planIds: Set<Long>,
+        attachments: List<AttachmentDraft>,
+    ): Long {
+        var removed = emptyList<String>()
+        val id = db.withTransaction {
             val id = if (record.id == 0L) serviceDao.insert(record) else record.id.also { serviceDao.update(record) }
             serviceDao.deleteParts(id)
             serviceDao.insertParts(parts.map { it.copy(id = 0, serviceId = id) })
             serviceDao.deletePlanRefs(id)
             serviceDao.insertPlanRefs(planIds.map { ServicePlanRef(serviceId = id, planId = it) })
+            val old = serviceDao.getAttachments(id)
+            val addedOn = old.associate { it.fileName to it.addedOn }
+            serviceDao.deleteAttachments(id)
+            serviceDao.insertAttachments(
+                attachments.map {
+                    Attachment(
+                        vehicleId = record.vehicleId,
+                        serviceId = id,
+                        fileName = it.fileName,
+                        title = it.title,
+                        addedOn = addedOn[it.fileName] ?: LocalDate.now(),
+                    )
+                },
+            )
+            removed = old.map { it.fileName } - attachments.map { it.fileName }.toSet()
             id
         }
+        deleteUnreferenced(removed)
+        return id
+    }
 
-    suspend fun deleteService(id: Long) = serviceDao.delete(id)
+    suspend fun deleteService(id: Long) {
+        val names = serviceDao.getAttachments(id).map { it.fileName }
+        serviceDao.delete(id)
+        deleteUnreferenced(names)
+    }
+
+    // Documentos do veículo
+
+    suspend fun addVehicleDocument(vehicleId: Long, fileName: String, title: String?) {
+        serviceDao.insertAttachment(
+            Attachment(vehicleId = vehicleId, fileName = fileName, title = title, addedOn = LocalDate.now()),
+        )
+    }
+
+    suspend fun deleteAttachment(id: Long) {
+        val attachment = serviceDao.getAttachment(id) ?: return
+        serviceDao.deleteAttachment(id)
+        deleteUnreferenced(listOf(attachment.fileName))
+    }
+
+    /** Um mesmo arquivo pode estar em mais de um registro: só sai do disco quando ninguém mais o usa. */
+    private suspend fun deleteUnreferenced(names: Collection<String>) {
+        if (names.isEmpty()) return
+        val stillUsed = serviceDao.allAttachmentNames().toSet()
+        files.delete(names.filter { it !in stillUsed })
+    }
+
+    suspend fun sweepAttachments() = files.sweep(serviceDao.allAttachmentNames().toSet())
+
+    // Abastecimentos
+
+    suspend fun getFuel(id: Long): FuelEntry? = fuelDao.get(id)
+
+    suspend fun lastFuel(vehicleId: Long): FuelEntry? = fuelDao.last(vehicleId)
+
+    suspend fun saveFuel(entry: FuelEntry): Long =
+        if (entry.id == 0L) fuelDao.insert(entry) else entry.id.also { fuelDao.update(entry) }
+
+    suspend fun deleteFuel(id: Long) = fuelDao.delete(id)
 
     // Planos
 

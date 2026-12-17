@@ -19,8 +19,8 @@ Vehicle ──┬── OdometerReading   (km ao longo do tempo)
           ├── ServiceRecord ──┬── PartItem   (manutenção e peças trocadas)
           │                   └── ServicePlanRef ──┐
           ├── MaintenancePlan ─────────────────────┘ (regras de lembrete)
-          └── FuelEntry         (abastecimentos — etapa 4)
-Attachment → qualquer registro (fotos — etapa 5)
+          ├── FuelEntry         (abastecimentos)
+          └── Attachment ── ServiceRecord?  (foto ou PDF; sem manutenção = documento do veículo)
 ```
 
 | Entidade | Campos principais |
@@ -32,7 +32,7 @@ Attachment → qualquer registro (fotos — etapa 5)
 | **FuelEntry** | veículo, data, km, litros, preço/litro, total, combustível, tanque cheio, posto |
 | **MaintenancePlan** | veículo, categoria, título, intervalo em km, intervalo em meses, antecedência do aviso |
 | **ServicePlanRef** | quais planos cada manutenção cumpriu (uma troca de óleo pode cumprir "óleo" e "filtro de óleo") |
-| **Attachment** | dono (tipo + id), arquivo no armazenamento interno, data |
+| **Attachment** | veículo, manutenção (opcional), arquivo em `filesDir/attachments` (`.jpg` ou `.pdf`), título, data |
 
 Regras:
 
@@ -50,10 +50,11 @@ Regras:
 ## Telas
 
 - **Garagem**: um cartão por veículo, com o km atual e o próximo item a vencer.
-- **Veículo**: abas Histórico, Lembretes, Abastecimentos e Gastos.
-- **Formulários**: manutenção (com lista de peças e fotos), abastecimento, atualizar km, veículo.
-- **Relatórios**: gasto por mês, por categoria e por veículo; custo por km; consumo médio.
-- **Configurações**: backup e restauração, exportar para CSV, planos padrão.
+- **Veículo**: km atual e três abas: Manutenção (planos e histórico), Combustível
+  (consumo e abastecimentos) e Documentos (contrato, documento, manual).
+- **Formulários**: manutenção (com lista de peças e anexos), abastecimento, atualizar km, veículo.
+- **Relatórios**: gasto por mês, por categoria e por veículo; custo por km; exportar CSV.
+- **Configurações**: backup automático e manual, restaurar, importar e somar, lembretes.
 
 ## Estrutura do código
 
@@ -75,9 +76,21 @@ dados reais no celular, **toda mudança de schema precisa de migração**.
 |---|---|---|
 | 1 | Projeto, chave, script de release, v0.1.0 instalada pelo Obtainium | feito (v0.1.0) |
 | 2 | Veículos (cadastro e edição), manutenções com peças, km, histórico, planos com próximo vencimento, **backup e restauração manuais** | feito (v0.2.0) |
-| 3 | Notificações dos planos e backup automático (WorkManager) | |
-| 4 | Abastecimentos e consumo | |
-| 5 | Fotos de notas e recibos | |
-| 6 | Relatórios e gráficos | |
+| 3 | Notificações dos planos e backup automático (WorkManager) | feito (v0.3.0) |
+| 4 | Abastecimentos e consumo | feito (v0.3.0) |
+| 5 | Fotos de notas e recibos, documentos do veículo (foto ou PDF) | feito (v0.3.0) |
+| 6 | Relatórios e gráficos, exportação para planilha (CSV) | feito (v0.3.0) |
 
 O backup entra na etapa 2, junto com o primeiro dado real, e não no fim.
+
+## Backup e importação
+
+- O arquivo é um `.zip` com `carlog.json` (as entidades) e `attachments/`. Os
+  backups da v0.2.x, só JSON, continuam sendo aceitos.
+- **Restaurar** troca tudo pelo que está no arquivo. **Importar e somar**
+  acrescenta: veículo igual (placa, ou marca e modelo) é reaproveitado e só
+  ganha os campos vazios; registro igual é pulado. É por ele que entram dados
+  preparados fora do celular (ex.: documentos escaneados), sem passar pelo
+  repositório público.
+- O backup automático grava `carlog-auto-AAAA-MM-DD.zip` uma vez por dia, só se
+  algo mudou, e guarda os 10 mais recentes.

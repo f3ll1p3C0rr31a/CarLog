@@ -9,8 +9,14 @@ documentação em português.
 ```bash
 export JAVA_HOME=~/android-toolchain/jdk21 ANDROID_HOME=~/android-toolchain/sdk
 ./gradlew assembleDebug testDebugUnitTest
+./gradlew connectedDebugAndroidTest   # migração do banco; precisa do emulador ligado
 ./scripts/release.sh "notas"     # só quando o usuário pedir uma release
 ```
+
+Emulador de teste (Android 15, mesmo do celular do usuário):
+`ANDROID_AVD_HOME=~/android-toolchain/avd ~/android-toolchain/sdk/emulator/emulator -avd carlog-test -no-window -no-audio`.
+Para testar uma atualização como o Obtainium faz, instale o APK de release por
+cima (`adb install -r`): a build de debug tem outro id e não pega os dados.
 
 ## Armadilhas
 
@@ -29,6 +35,11 @@ export JAVA_HOME=~/android-toolchain/jdk21 ANDROID_HOME=~/android-toolchain/sdk
   ano, km, peças e preços; sem número de pedido). Ele roda em passos numerados,
   cada um uma vez por instalação: dado novo vira passo novo no fim da lista, e
   um passo já publicado não se altera.
+- **Dado pessoal do usuário** (documento, contrato, recibo com nome, CPF,
+  endereço, placa) chega ao celular por um pacote de importação gerado fora do
+  repositório, em `~/Documentos/CarLog-privado/`, no mesmo formato do backup,
+  e entra pelo "Importar e somar". Nunca no repositório, nunca no APK (o APK é
+  público nas Releases).
 - **Entidades = formato do backup**: renomear campo ou constante de enum quebra a
   restauração de backups antigos. Adicione campo com valor padrão.
 - **AGP 9**: testes de unidade só existem na variante debug (`testDebugUnitTest`).

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Garage
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ElevatedCard
@@ -61,6 +62,7 @@ fun GarageScreen(
     onOpenVehicle: (Long) -> Unit,
     onAddVehicle: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenReports: () -> Unit,
 ) {
     val viewModel = carLogViewModel { GarageViewModel(it.repository) }
     val vehicles by viewModel.vehicles.collectAsStateWithLifecycle()
@@ -70,6 +72,9 @@ fun GarageScreen(
             TopAppBar(
                 title = { Text("Garagem") },
                 actions = {
+                    IconButton(onClick = onOpenReports) {
+                        Icon(Icons.Outlined.BarChart, contentDescription = "Relatórios de gastos")
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Configurações e backup")
                     }

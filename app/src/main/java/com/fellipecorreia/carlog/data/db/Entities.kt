@@ -152,3 +152,61 @@ data class ServicePlanRef(
     val serviceId: Long,
     val planId: Long,
 )
+
+/** Um abastecimento. O km é obrigatório: é dele que sai o consumo. */
+@Serializable
+@Entity(
+    tableName = "fuel_entry",
+    foreignKeys = [
+        ForeignKey(
+            entity = Vehicle::class, parentColumns = ["id"], childColumns = ["vehicleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("vehicleId")],
+)
+data class FuelEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: Long,
+    val date: LocalDate,
+    val odometerKm: Int,
+    val liters: Double,
+    val totalCents: Long,
+    /** O que entrou no tanque: gasolina, etanol ou diesel (nunca FLEX). */
+    val fuel: FuelType,
+    /** Tanque cheio fecha um trecho de consumo; parcial só soma litros. */
+    val fullTank: Boolean = true,
+    val station: String? = null,
+    val notes: String? = null,
+)
+
+/**
+ * Foto ou PDF guardado no app: nota e recibo de uma manutenção ([serviceId]) ou
+ * documento do veículo, como o contrato de compra ([serviceId] nulo). O arquivo
+ * fica em `filesDir/attachments/<fileName>`.
+ */
+@Serializable
+@Entity(
+    tableName = "attachment",
+    foreignKeys = [
+        ForeignKey(
+            entity = Vehicle::class, parentColumns = ["id"], childColumns = ["vehicleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = ServiceRecord::class, parentColumns = ["id"], childColumns = ["serviceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("vehicleId"), Index("serviceId")],
+)
+data class Attachment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: Long,
+    val serviceId: Long? = null,
+    /** Só o nome, sem pasta. A extensão diz o tipo: `.jpg` ou `.pdf`. */
+    val fileName: String,
+    /** Ex.: "Contrato de compra", "Garantia da bateria". */
+    val title: String? = null,
+    val addedOn: LocalDate,
+)
