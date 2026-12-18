@@ -65,8 +65,9 @@ object BackupCodec {
      * Suba ao mudar o formato de um jeito que versões antigas não entendam.
      * 2 (v0.2.1): categorias ENGINE e ACCESSORIES.
      * 3 (v0.3.0): abastecimentos e fotos; o arquivo passa a ser um .zip.
+     * 4 (v0.4.0): dados do documento no veículo. A 0.3.0 os ignoraria em silêncio.
      */
-    const val FORMAT = 3
+    const val FORMAT = 4
 
     const val NOT_A_BACKUP = "O arquivo não é um backup do CarLog."
 

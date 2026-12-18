@@ -23,11 +23,13 @@ import androidx.room.TypeConverters
         FuelEntry::class,
         Attachment::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // 1 -> 2 (v0.3.0): tabelas novas de abastecimento e de fotos.
         AutoMigration(from = 1, to = 2),
+        // 2 -> 3 (v0.4.0): dados do documento no veículo (ano modelo, cor, RENAVAM, chassi).
+        AutoMigration(from = 2, to = 3),
     ],
 )
 @TypeConverters(Converters::class)

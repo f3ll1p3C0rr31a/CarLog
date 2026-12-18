@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +54,38 @@ class MigrationTest {
                 "INSERT INTO attachment (vehicleId, serviceId, fileName, addedOn) VALUES (1, 1, 'a.jpg', 20805)",
             )
             db.query("SELECT COUNT(*) FROM attachment").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        }
+    }
+
+    @Test
+    fun migra2para3MantendoOsDados() {
+        helper.createDatabase(DB, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO vehicle (id, type, brand, model, year, plate, fuel, initialOdometerKm, notes) " +
+                    "VALUES (1, 'CAR', 'Marca', 'Modelo', 2010, 'AAA0A00', 'GASOLINE', 176000, 'obs')",
+            )
+            db.execSQL(
+                "INSERT INTO fuel_entry (vehicleId, date, odometerKm, liters, totalCents, fuel, fullTank) " +
+                    "VALUES (1, 20805, 176500, 40.0, 26000, 'GASOLINE', 1)",
+            )
+            db.execSQL("INSERT INTO attachment (vehicleId, fileName, addedOn) VALUES (1, 'doc.pdf', 20805)")
+        }
+
+        helper.runMigrationsAndValidate(DB, 3, true).use { db ->
+            db.query("SELECT plate, notes, modelYear, color, renavam, chassis FROM vehicle").use {
+                it.moveToFirst()
+                assertEquals("AAA0A00", it.getString(0))
+                assertEquals("obs", it.getString(1))
+                // As colunas novas chegam vazias.
+                (2..5).forEach { col -> assertTrue(it.isNull(col)) }
+            }
+            db.query("SELECT COUNT(*) FROM fuel_entry").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+            db.query("SELECT COUNT(*) FROM attachment").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+            db.execSQL(
+                "UPDATE vehicle SET modelYear = 2011, color = 'Prata', renavam = '01234567890', " +
+                    "chassis = 'ABC12345678901234' WHERE id = 1",
+            )
+            db.query("SELECT renavam FROM vehicle").use { it.moveToFirst(); assertEquals("01234567890", it.getString(0)) }
         }
     }
 

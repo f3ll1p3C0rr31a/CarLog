@@ -59,10 +59,27 @@ val Vehicle.displayName: String
 val Vehicle.subtitle: String
     get() = listOfNotNull(
         if (nickname.isNullOrBlank()) null else "$brand $model",
-        year?.toString(),
+        yearText,
         fuel.label,
         plate?.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
+
+/** "2010/2011" (fabricação/modelo), ou um ano só quando são iguais ou falta um. */
+val Vehicle.yearText: String?
+    get() = when {
+        year != null && modelYear != null && modelYear != year -> "$year/$modelYear"
+        else -> (year ?: modelYear)?.toString()
+    }
+
+/** Os dados do documento (CRLV) que estão preenchidos, como rótulo e valor. */
+val Vehicle.documentFields: List<Pair<String, String>>
+    get() = listOfNotNull(
+        plate?.takeIf { it.isNotBlank() }?.let { "Placa" to it },
+        renavam?.takeIf { it.isNotBlank() }?.let { "RENAVAM" to it },
+        chassis?.takeIf { it.isNotBlank() }?.let { "Chassi" to it },
+        yearText?.let { "Ano" to it },
+        color?.takeIf { it.isNotBlank() }?.let { "Cor" to it },
+    )
 
 val Vehicle.icon: ImageVector
     get() = if (type == VehicleType.MOTORCYCLE) Icons.Outlined.TwoWheeler else Icons.Outlined.DirectionsCar

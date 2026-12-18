@@ -22,6 +22,10 @@ internal class BackupMerge(private val dao: BackupDao) {
                     plate = match.plate?.takeIf { it.isNotBlank() } ?: incoming.plate,
                     initialOdometerKm = match.initialOdometerKm ?: incoming.initialOdometerKm,
                     notes = match.notes?.takeIf { it.isNotBlank() } ?: incoming.notes,
+                    modelYear = match.modelYear ?: incoming.modelYear,
+                    color = match.color?.takeIf { it.isNotBlank() } ?: incoming.color,
+                    renavam = match.renavam?.takeIf { it.isNotBlank() } ?: incoming.renavam,
+                    chassis = match.chassis?.takeIf { it.isNotBlank() } ?: incoming.chassis,
                 )
                 if (filled != match) dao.updateVehicle(filled)
                 vehicleIds[incoming.id] = match.id

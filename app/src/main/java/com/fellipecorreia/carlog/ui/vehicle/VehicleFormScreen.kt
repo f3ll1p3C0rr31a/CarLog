@@ -44,11 +44,15 @@ class VehicleFormViewModel(
     var brand by mutableStateOf("")
     var model by mutableStateOf("")
     var year by mutableStateOf("")
+    var modelYear by mutableStateOf("")
     var nickname by mutableStateOf("")
     var plate by mutableStateOf("")
     var fuel by mutableStateOf(FuelType.FLEX)
     var initialKm by mutableStateOf("")
     var notes by mutableStateOf("")
+    var color by mutableStateOf("")
+    var renavam by mutableStateOf("")
+    var chassis by mutableStateOf("")
     var loaded by mutableStateOf(isNew)
         private set
     var error by mutableStateOf<String?>(null)
@@ -63,11 +67,15 @@ class VehicleFormViewModel(
                     brand = v.brand
                     model = v.model
                     year = v.year?.toString().orEmpty()
+                    modelYear = v.modelYear?.toString().orEmpty()
                     nickname = v.nickname.orEmpty()
                     plate = v.plate.orEmpty()
                     fuel = v.fuel
                     initialKm = v.initialOdometerKm?.toString().orEmpty()
                     notes = v.notes.orEmpty()
+                    color = v.color.orEmpty()
+                    renavam = v.renavam.orEmpty()
+                    chassis = v.chassis.orEmpty()
                 }
                 loaded = true
             }
@@ -79,7 +87,13 @@ class VehicleFormViewModel(
         if (brand.isBlank() || model.isBlank()) return fail("Informe marca e modelo.")
         val maxYear = LocalDate.now().year + 1
         val yearValue = year.trim().takeIf { it.isNotEmpty() }?.let {
-            it.toIntOrNull()?.takeIf { y -> y in 1900..maxYear } ?: return fail("Ano inválido.")
+            it.toIntOrNull()?.takeIf { y -> y in 1900..maxYear } ?: return fail("Ano de fabricação inválido.")
+        }
+        val modelYearValue = modelYear.trim().takeIf { it.isNotEmpty() }?.let {
+            it.toIntOrNull()?.takeIf { y -> y in 1900..maxYear } ?: return fail("Ano modelo inválido.")
+        }
+        val renavamValue = renavam.takeIf { it.isNotBlank() }?.let {
+            Parse.renavam(it) ?: return fail("RENAVAM inválido: são 11 dígitos.")
         }
         val kmValue = initialKm.takeIf { it.isNotBlank() }?.let { Parse.km(it) ?: return fail("Km inválido.") }
         val vehicle = Vehicle(
@@ -93,6 +107,10 @@ class VehicleFormViewModel(
             fuel = fuel,
             initialOdometerKm = kmValue,
             notes = notes.trim().ifEmpty { null },
+            modelYear = modelYearValue,
+            color = color.trim().ifEmpty { null },
+            renavam = renavamValue,
+            chassis = Parse.chassis(chassis).ifEmpty { null },
         )
         saving = true
         error = null
@@ -137,11 +155,21 @@ fun VehicleFormScreen(
             FormTextField(vm.brand, { vm.brand = it }, "Marca", capitalization = KeyboardCapitalization.Words)
             FormTextField(vm.model, { vm.model = it }, "Modelo", capitalization = KeyboardCapitalization.Words)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FormTextField(vm.year, { vm.year = it }, "Ano", Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                FormTextField(
+                    vm.year, { vm.year = it }, "Ano fabricação", Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                )
+                FormTextField(
+                    vm.modelYear, { vm.modelYear = it }, "Ano modelo", Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FormTextField(
                     vm.plate, { vm.plate = it }, "Placa", Modifier.weight(1f),
                     capitalization = KeyboardCapitalization.Characters,
                 )
+                FormTextField(vm.color, { vm.color = it }, "Cor", Modifier.weight(1f))
             }
             SelectField("Combustível", vm.fuel, FuelType.entries, { it.label }, { vm.fuel = it })
             FormTextField(
@@ -153,6 +181,15 @@ fun VehicleFormScreen(
                 keyboardType = KeyboardType.Number,
                 suffix = "km",
                 supportingText = "Para saber quanto você já rodou com ele.",
+            )
+            FormTextField(
+                vm.renavam, { vm.renavam = it }, "RENAVAM (opcional)",
+                keyboardType = KeyboardType.Number,
+                supportingText = "Está no documento (CRLV). Serve para IPVA, licenciamento e multas.",
+            )
+            FormTextField(
+                vm.chassis, { vm.chassis = it }, "Chassi (opcional)",
+                capitalization = KeyboardCapitalization.Characters,
             )
             FormTextField(vm.notes, { vm.notes = it }, "Observações", singleLine = false)
             FormError(vm.error)

@@ -32,6 +32,7 @@ data class Vehicle(
     val type: VehicleType,
     val brand: String,
     val model: String,
+    /** Ano de fabricação. */
     val year: Int? = null,
     val nickname: String? = null,
     val plate: String? = null,
@@ -39,6 +40,12 @@ data class Vehicle(
     /** Km de quando o veículo passou a ser acompanhado (ex.: na compra). */
     val initialOdometerKm: Int? = null,
     val notes: String? = null,
+    // Do documento do veículo (CRLV). Banco 3, backup formato 4.
+    val modelYear: Int? = null,
+    val color: String? = null,
+    /** Só os dígitos: 11, com zeros à esquerda. */
+    val renavam: String? = null,
+    val chassis: String? = null,
 )
 
 /** Uma leitura do painel feita à mão. Serviços e abastecimentos têm o próprio km. */

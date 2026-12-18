@@ -25,7 +25,7 @@ Vehicle ──┬── OdometerReading   (km ao longo do tempo)
 
 | Entidade | Campos principais |
 |---|---|
-| **Vehicle** | tipo (carro/moto), apelido, marca, modelo, ano, placa, combustível, km na compra, observações |
+| **Vehicle** | tipo (carro/moto), apelido, marca, modelo, ano de fabricação e ano modelo, placa, cor, RENAVAM, chassi, combustível, km na compra, observações |
 | **OdometerReading** | veículo, data, km, origem (manual, abastecimento, serviço) |
 | **ServiceRecord** | veículo, data, km, categoria, título, oficina, mão de obra, observações |
 | **PartItem** | serviço, nome, marca, código, quantidade, preço unitário, posição (ex.: pneu traseiro) |
@@ -51,7 +51,8 @@ Regras:
 
 - **Garagem**: um cartão por veículo, com o km atual e o próximo item a vencer.
 - **Veículo**: km atual e três abas: Manutenção (planos e histórico), Combustível
-  (consumo e abastecimentos) e Documentos (contrato, documento, manual).
+  (consumo e abastecimentos) e Documentos (dados do CRLV, como RENAVAM e chassi, e os
+  arquivos: contrato, CRLV, manual).
 - **Formulários**: manutenção (com lista de peças e anexos), abastecimento, atualizar km, veículo.
 - **Relatórios**: gasto por mês, por categoria e por veículo; custo por km; exportar CSV.
 - **Configurações**: backup automático e manual, restaurar, importar e somar, lembretes.
@@ -80,6 +81,7 @@ dados reais no celular, **toda mudança de schema precisa de migração**.
 | 4 | Abastecimentos e consumo | feito (v0.3.0) |
 | 5 | Fotos de notas e recibos, documentos do veículo (foto ou PDF) | feito (v0.3.0) |
 | 6 | Relatórios e gráficos, exportação para planilha (CSV) | feito (v0.3.0) |
+| 7 | Dados do documento no veículo: ano modelo, cor, RENAVAM, chassi (banco 3, backup formato 4) | feito (v0.4.0) |
 
 O backup entra na etapa 2, junto com o primeiro dado real, e não no fim.
 

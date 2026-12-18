@@ -68,4 +68,20 @@ class FormatTest {
         assertEquals(1.5, Parse.decimal("1.5")!!, 0.0)
         assertNull(Parse.decimal("x"))
     }
+
+    @Test
+    fun `le renavam com 11 digitos e completa os antigos`() {
+        assertEquals("01234567890", Parse.renavam("01234567890"))
+        assertEquals("01234567890", Parse.renavam(" 0123.456.789-0 "))
+        assertEquals("00123456789", Parse.renavam("123456789"))
+        assertNull(Parse.renavam(""))
+        assertNull(Parse.renavam("12345678"))
+        assertNull(Parse.renavam("123456789012"))
+        assertNull(Parse.renavam("1234567890A"))
+    }
+
+    @Test
+    fun `chassi fica em maiusculas e sem espacos`() {
+        assertEquals("ABC12345678901234", Parse.chassis(" abc 1234567890 1234 "))
+    }
 }

@@ -11,7 +11,7 @@ plugins {
 // Única fonte da versão. O versionCode sai dela (1.2.3 -> 10203), então não
 // há como esquecer de subir um e não o outro — e o Android só aceita a
 // atualização se o versionCode crescer.
-val appVersionName = "0.3.0"
+val appVersionName = "0.4.0"
 val appVersionCode = appVersionName.split(".").map { it.toInt() }
     .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
 

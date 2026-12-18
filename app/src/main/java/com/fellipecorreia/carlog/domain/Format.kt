@@ -90,4 +90,17 @@ object Parse {
 
     /** "1,5" ou "1.5" -> 1.5. */
     fun decimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
+
+    /**
+     * RENAVAM -> 11 dígitos. Os antigos, de 9, ganham zeros à esquerda, como o
+     * Detran os escreve hoje. Aceita pontos e espaços; letra ou outro tamanho é inválido.
+     */
+    fun renavam(text: String): String? {
+        val s = text.filterNot { it.isWhitespace() || it == '.' || it == '-' }
+        if (s.isEmpty() || !s.all(Char::isDigit) || s.length !in 9..11) return null
+        return s.padStart(11, '0')
+    }
+
+    /** Chassi em maiúsculas e sem espaços. Não valida o tamanho: os antigos variam. */
+    fun chassis(text: String): String = text.filterNot(Char::isWhitespace).uppercase()
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -78,6 +79,7 @@ import com.fellipecorreia.carlog.ui.components.BackButton
 import com.fellipecorreia.carlog.ui.components.ConfirmDialog
 import com.fellipecorreia.carlog.ui.components.DateField
 import com.fellipecorreia.carlog.ui.displayName
+import com.fellipecorreia.carlog.ui.documentFields
 import com.fellipecorreia.carlog.ui.dueText
 import com.fellipecorreia.carlog.ui.icon
 import com.fellipecorreia.carlog.ui.intervalText
@@ -206,6 +208,10 @@ fun VehicleDetailScreen(
                     return@LazyColumn
                 }
                 TAB_DOCUMENTS -> {
+                    val fields = current.overview.vehicle.documentFields
+                    if (fields.isNotEmpty()) {
+                        item { DocumentDataCard(fields) }
+                    }
                     item {
                         Hint(
                             "Contrato de compra, documento do veículo, manual, apólice do seguro. " +
@@ -334,6 +340,29 @@ private fun HeaderCard(overview: VehicleOverview, onUpdateKm: () -> Unit) {
                 Icon(Icons.Outlined.Speed, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Atualizar km")
+            }
+        }
+    }
+}
+
+/** Placa, RENAVAM, chassi: dá para selecionar e copiar (ex.: para pagar o IPVA). */
+@Composable
+private fun DocumentDataCard(fields: List<Pair<String, String>>) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        SelectionContainer {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Dados do documento", style = MaterialTheme.typography.titleSmall)
+                fields.forEach { (label, value) ->
+                    Row {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(96.dp),
+                        )
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
         }
     }
