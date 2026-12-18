@@ -223,8 +223,8 @@ fun SettingsScreen(onBack: () -> Unit) {
         Text("Lembretes", style = MaterialTheme.typography.titleLarge)
         Text(
             if (notificationsOn) {
-                "Todo dia de manhã o app confere as manutenções programadas e avisa as que estão " +
-                    "perto de vencer ou vencidas."
+                "Todo dia de manhã o app confere as manutenções programadas e a validade das CNHs, e avisa o que está " +
+                    "perto de vencer ou vencido."
             } else {
                 "As notificações estão desligadas: os avisos só aparecem dentro do app."
             },

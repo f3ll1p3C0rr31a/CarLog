@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import androidx.room.withTransaction
 import com.fellipecorreia.carlog.data.db.Attachment
 import com.fellipecorreia.carlog.data.db.CarLogDatabase
+import com.fellipecorreia.carlog.data.db.DriverLicense
 import com.fellipecorreia.carlog.data.db.FuelEntry
 import com.fellipecorreia.carlog.data.db.MaintenancePlan
 import com.fellipecorreia.carlog.data.db.OdometerPoint
@@ -83,6 +84,7 @@ class CarLogRepository(
     private val serviceDao = db.serviceDao()
     private val planDao = db.planDao()
     private val fuelDao = db.fuelDao()
+    private val licenseDao = db.licenseDao()
 
     fun observeOverviews(): Flow<List<VehicleOverview>> = combine(
         vehicleDao.observeAll(),
@@ -236,11 +238,34 @@ class CarLogRepository(
     /** Um mesmo arquivo pode estar em mais de um registro: só sai do disco quando ninguém mais o usa. */
     private suspend fun deleteUnreferenced(names: Collection<String>) {
         if (names.isEmpty()) return
-        val stillUsed = serviceDao.allAttachmentNames().toSet()
+        val stillUsed = referencedFiles()
         files.delete(names.filter { it !in stillUsed })
     }
 
-    suspend fun sweepAttachments() = files.sweep(serviceDao.allAttachmentNames().toSet())
+    private suspend fun referencedFiles(): Set<String> =
+        (serviceDao.allAttachmentNames() + licenseDao.fileNames()).toSet()
+
+    suspend fun sweepAttachments() = files.sweep(referencedFiles())
+
+    // Habilitação (CNH)
+
+    fun observeLicenses(): Flow<List<DriverLicense>> = licenseDao.observeAll()
+
+    suspend fun getLicense(id: Long): DriverLicense? = licenseDao.get(id)
+
+    /** O arquivo antigo sai do disco se foi trocado ou removido. */
+    suspend fun saveLicense(license: DriverLicense): Long {
+        val oldFile = if (license.id == 0L) null else licenseDao.get(license.id)?.fileName
+        val id = if (license.id == 0L) licenseDao.insert(license) else license.id.also { licenseDao.update(license) }
+        oldFile?.takeIf { it != license.fileName }?.let { deleteUnreferenced(listOf(it)) }
+        return id
+    }
+
+    suspend fun deleteLicense(id: Long) {
+        val file = licenseDao.get(id)?.fileName
+        licenseDao.delete(id)
+        file?.let { deleteUnreferenced(listOf(it)) }
+    }
 
     // Abastecimentos
 

@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.fellipecorreia.carlog.data.AttachmentStore
 import com.fellipecorreia.carlog.data.db.Attachment
 import com.fellipecorreia.carlog.data.db.CarLogDatabase
+import com.fellipecorreia.carlog.data.db.DriverLicense
 import com.fellipecorreia.carlog.data.db.FuelEntry
 import com.fellipecorreia.carlog.data.db.MaintenancePlan
 import com.fellipecorreia.carlog.data.db.OdometerReading
@@ -46,16 +47,29 @@ data class BackupData(
     // Formato 3. Com valor padrão, para ler os backups antigos.
     val fuelEntries: List<FuelEntry> = emptyList(),
     val attachments: List<Attachment> = emptyList(),
-)
+    // Formato 5.
+    val licenses: List<DriverLicense> = emptyList(),
+) {
+    /** Os arquivos que o backup leva: os anexos e os das CNHs. */
+    fun fileNames(): List<String> =
+        (attachments.map { it.fileName } + licenses.mapNotNull { it.fileName }).distinct()
+}
 
-data class BackupSummary(val vehicles: Int, val services: Int, val fuelEntries: Int, val attachments: Int) {
-    val isEmpty: Boolean get() = vehicles + services + fuelEntries + attachments == 0
+data class BackupSummary(
+    val vehicles: Int,
+    val services: Int,
+    val fuelEntries: Int,
+    val attachments: Int,
+    val licenses: Int = 0,
+) {
+    val isEmpty: Boolean get() = vehicles + services + fuelEntries + attachments + licenses == 0
     val text: String
-        get() = "$vehicles veículo(s), $services manutenção(ões), $fuelEntries abastecimento(s), $attachments anexo(s)"
+        get() = "$vehicles veículo(s), $services manutenção(ões), $fuelEntries abastecimento(s), $attachments anexo(s)" +
+            if (licenses > 0) ", $licenses CNH" else ""
 }
 
 private fun BackupData.summary() =
-    BackupSummary(vehicles.size, services.size, fuelEntries.size, attachments.size)
+    BackupSummary(vehicles.size, services.size, fuelEntries.size, attachments.size, licenses.size)
 
 /** O JSON do backup, separado do Android para poder ser testado na JVM. */
 object BackupCodec {
@@ -66,8 +80,9 @@ object BackupCodec {
      * 2 (v0.2.1): categorias ENGINE e ACCESSORIES.
      * 3 (v0.3.0): abastecimentos e fotos; o arquivo passa a ser um .zip.
      * 4 (v0.4.0): dados do documento no veículo. A 0.3.0 os ignoraria em silêncio.
+     * 5 (v0.5.0): habilitações (CNH), com o arquivo de cada uma.
      */
-    const val FORMAT = 4
+    const val FORMAT = 5
 
     const val NOT_A_BACKUP = "O arquivo não é um backup do CarLog."
 
@@ -116,7 +131,7 @@ object BackupArchive {
             zip.putNextEntry(ZipEntry(JSON_ENTRY))
             zip.write(BackupCodec.encode(data).toByteArray())
             zip.closeEntry()
-            data.attachments.map { it.fileName }.distinct().forEach { name ->
+            data.fileNames().forEach { name ->
                 val file = File(fileDir, name)
                 if (file.isFile) {
                     zip.putNextEntry(ZipEntry(FILE_PREFIX + name))
@@ -149,7 +164,7 @@ object BackupArchive {
             }
         }
         val data = BackupCodec.decode(json ?: throw IllegalArgumentException(BackupCodec.NOT_A_BACKUP))
-        require(data.attachments.all { isSafeFileName(it.fileName) }) { "Backup com nome de anexo inválido." }
+        require(data.fileNames().all { isSafeFileName(it) }) { "Backup com nome de anexo inválido." }
         return data
     }
 
@@ -188,6 +203,7 @@ class BackupManager(
             servicePlans = dao.servicePlans(),
             fuelEntries = dao.fuelEntries(),
             attachments = dao.attachments(),
+            licenses = dao.licenses(),
         )
     }
 
@@ -219,6 +235,7 @@ class BackupManager(
             dao.clearReadings()
             dao.clearPlans()
             dao.clearVehicles()
+            dao.clearLicenses()
             dao.insertVehicles(data.vehicles)
             dao.insertReadings(data.odometerReadings)
             dao.insertServices(data.services)
@@ -227,6 +244,7 @@ class BackupManager(
             dao.insertServicePlans(data.servicePlans)
             dao.insertFuelEntries(data.fuelEntries)
             dao.insertAttachments(data.attachments)
+            dao.insertLicenses(data.licenses)
         }
         withContext(Dispatchers.IO) { files.replaceAll(staging) }
         data.summary()

@@ -89,6 +89,29 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migra3para4MantendoOsDados() {
+        helper.createDatabase(DB, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO vehicle (id, type, brand, model, year, fuel, renavam) " +
+                    "VALUES (1, 'CAR', 'Marca', 'Modelo', 2010, 'GASOLINE', '01234567890')",
+            )
+            db.execSQL("INSERT INTO attachment (vehicleId, fileName, addedOn) VALUES (1, 'doc.pdf', 20805)")
+        }
+
+        helper.runMigrationsAndValidate(DB, 4, true).use { db ->
+            db.query("SELECT renavam FROM vehicle").use { it.moveToFirst(); assertEquals("01234567890", it.getString(0)) }
+            db.query("SELECT COUNT(*) FROM attachment").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+            // A tabela nova existe e começa vazia.
+            db.query("SELECT COUNT(*) FROM driver_license").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            db.execSQL(
+                "INSERT INTO driver_license (holder, number, categories, expiresOn, fileName) " +
+                    "VALUES ('Titular', '01234567890', 'AB', 23153, 'cnh.pdf')",
+            )
+            db.query("SELECT categories FROM driver_license").use { it.moveToFirst(); assertEquals("AB", it.getString(0)) }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

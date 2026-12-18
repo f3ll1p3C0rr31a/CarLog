@@ -1,6 +1,7 @@
 package com.fellipecorreia.carlog.backup
 
 import com.fellipecorreia.carlog.data.db.Attachment
+import com.fellipecorreia.carlog.data.db.DriverLicense
 import com.fellipecorreia.carlog.data.db.FuelEntry
 import com.fellipecorreia.carlog.data.db.FuelType
 import com.fellipecorreia.carlog.data.db.ServiceCategory
@@ -69,6 +70,35 @@ class BackupArchiveTest {
         assertEquals(data, read)
         assertArrayEquals(byteArrayOf(1, 2, 3), File(target, "recibo.jpg").readBytes())
         assertTrue(File(target, "contrato.pdf").isFile)
+    }
+
+    @Test
+    fun `cnh vai com o arquivo dela`() {
+        val withLicense = data.copy(
+            licenses = listOf(
+                DriverLicense(id = 1, holder = "Titular", number = "01234567890", categories = "AB", expiresOn = LocalDate.of(2033, 5, 23), fileName = "cnh.pdf"),
+            ),
+        )
+        val source = tmp.newFolder("origem")
+        File(source, "cnh.pdf").writeBytes("%PDF-1.4".toByteArray())
+        val out = ByteArrayOutputStream()
+        BackupArchive.write(out, withLicense, source)
+
+        val target = tmp.newFolder("destino")
+        val read = BackupArchive.read(ByteArrayInputStream(out.toByteArray()), target)
+        assertEquals(withLicense, read)
+        assertTrue(File(target, "cnh.pdf").isFile)
+    }
+
+    @Test
+    fun `recusa cnh com nome de arquivo perigoso`() {
+        val bad = data.copy(
+            licenses = listOf(DriverLicense(holder = "Titular", expiresOn = LocalDate.of(2033, 5, 23), fileName = "../carlog.db")),
+        )
+        val zip = zipOf(BackupArchive.JSON_ENTRY to BackupCodec.encode(bad).toByteArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupArchive.read(ByteArrayInputStream(zip), tmp.newFolder("destino"))
+        }
     }
 
     @Test

@@ -245,6 +245,30 @@ interface PlanDao {
     suspend fun delete(id: Long)
 }
 
+@Dao
+interface LicenseDao {
+    @Query("SELECT * FROM driver_license ORDER BY expiresOn, id")
+    fun observeAll(): Flow<List<DriverLicense>>
+
+    @Query("SELECT * FROM driver_license ORDER BY expiresOn, id")
+    suspend fun getAll(): List<DriverLicense>
+
+    @Query("SELECT * FROM driver_license WHERE id = :id")
+    suspend fun get(id: Long): DriverLicense?
+
+    @Insert
+    suspend fun insert(item: DriverLicense): Long
+
+    @Update
+    suspend fun update(item: DriverLicense)
+
+    @Query("DELETE FROM driver_license WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT fileName FROM driver_license WHERE fileName IS NOT NULL")
+    suspend fun fileNames(): List<String>
+}
+
 /** Leitura e escrita em bloco, só para backup e restauração. */
 @Dao
 interface BackupDao {
@@ -256,6 +280,7 @@ interface BackupDao {
     @Query("SELECT * FROM service_plan") suspend fun servicePlans(): List<ServicePlanRef>
     @Query("SELECT * FROM fuel_entry") suspend fun fuelEntries(): List<FuelEntry>
     @Query("SELECT * FROM attachment") suspend fun attachments(): List<Attachment>
+    @Query("SELECT * FROM driver_license") suspend fun licenses(): List<DriverLicense>
 
     // Apagados dos filhos para o pai, sem depender do ON DELETE CASCADE.
     @Query("DELETE FROM attachment") suspend fun clearAttachments()
@@ -266,6 +291,7 @@ interface BackupDao {
     @Query("DELETE FROM odometer_reading") suspend fun clearReadings()
     @Query("DELETE FROM maintenance_plan") suspend fun clearPlans()
     @Query("DELETE FROM vehicle") suspend fun clearVehicles()
+    @Query("DELETE FROM driver_license") suspend fun clearLicenses()
 
     @Insert suspend fun insertVehicles(items: List<Vehicle>)
     @Insert suspend fun insertReadings(items: List<OdometerReading>)
@@ -275,6 +301,7 @@ interface BackupDao {
     @Insert suspend fun insertServicePlans(items: List<ServicePlanRef>)
     @Insert suspend fun insertFuelEntries(items: List<FuelEntry>)
     @Insert suspend fun insertAttachments(items: List<Attachment>)
+    @Insert suspend fun insertLicenses(items: List<DriverLicense>)
 
     // Um por vez, quando o id novo importa (importação que soma).
     @Insert suspend fun insertVehicle(item: Vehicle): Long
@@ -283,4 +310,6 @@ interface BackupDao {
     @Insert suspend fun insertService(item: ServiceRecord): Long
     @Insert suspend fun insertPlan(item: MaintenancePlan): Long
     @Insert suspend fun insertFuelEntry(item: FuelEntry): Long
+    @Insert suspend fun insertLicense(item: DriverLicense): Long
+    @Update suspend fun updateLicense(item: DriverLicense)
 }

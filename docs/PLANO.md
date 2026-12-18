@@ -21,6 +21,8 @@ Vehicle ──┬── OdometerReading   (km ao longo do tempo)
           ├── MaintenancePlan ─────────────────────┘ (regras de lembrete)
           ├── FuelEntry         (abastecimentos)
           └── Attachment ── ServiceRecord?  (foto ou PDF; sem manutenção = documento do veículo)
+
+DriverLicense   (CNH; de uma pessoa, não de um veículo)
 ```
 
 | Entidade | Campos principais |
@@ -33,6 +35,7 @@ Vehicle ──┬── OdometerReading   (km ao longo do tempo)
 | **MaintenancePlan** | veículo, categoria, título, intervalo em km, intervalo em meses, antecedência do aviso |
 | **ServicePlanRef** | quais planos cada manutenção cumpriu (uma troca de óleo pode cumprir "óleo" e "filtro de óleo") |
 | **Attachment** | veículo, manutenção (opcional), arquivo em `filesDir/attachments` (`.jpg` ou `.pdf`), título, data |
+| **DriverLicense** | titular, nº de registro, categoria, validade, um arquivo (PDF da CNH-e ou foto, na pasta dos anexos), observações |
 
 Regras:
 
@@ -49,7 +52,8 @@ Regras:
 
 ## Telas
 
-- **Garagem**: um cartão por veículo, com o km atual e o próximo item a vencer.
+- **Garagem**: um cartão por veículo, com o km atual e o próximo item a vencer; embaixo,
+  a seção Habilitação, com a validade de cada CNH. O aviso de CNH vem 60 dias antes.
 - **Veículo**: km atual e três abas: Manutenção (planos e histórico), Combustível
   (consumo e abastecimentos) e Documentos (dados do CRLV, como RENAVAM e chassi, e os
   arquivos: contrato, CRLV, manual).
@@ -82,6 +86,7 @@ dados reais no celular, **toda mudança de schema precisa de migração**.
 | 5 | Fotos de notas e recibos, documentos do veículo (foto ou PDF) | feito (v0.3.0) |
 | 6 | Relatórios e gráficos, exportação para planilha (CSV) | feito (v0.3.0) |
 | 7 | Dados do documento no veículo: ano modelo, cor, RENAVAM, chassi (banco 3, backup formato 4) | feito (v0.4.0) |
+| 8 | Habilitação (CNH): cadastro, arquivo e aviso de validade (banco 4, backup formato 5) | feito (v0.5.0) |
 
 O backup entra na etapa 2, junto com o primeiro dado real, e não no fim.
 
@@ -91,7 +96,10 @@ O backup entra na etapa 2, junto com o primeiro dado real, e não no fim.
   backups da v0.2.x, só JSON, continuam sendo aceitos.
 - **Restaurar** troca tudo pelo que está no arquivo. **Importar e somar**
   acrescenta: veículo igual (placa, ou marca e modelo) é reaproveitado e só
-  ganha os campos vazios; registro igual é pulado. É por ele que entram dados
+  ganha os campos vazios; registro igual é pulado. CNH igual (nº de registro, ou
+  titular) também só ganha o que está vazio, a não ser que a do arquivo tenha
+  validade mais longa: aí é uma renovação, e validade, categoria e arquivo
+  passam a ser os dela. É por ele que entram dados
   preparados fora do celular (ex.: documentos escaneados), sem passar pelo
   repositório público.
 - O backup automático grava `carlog-auto-AAAA-MM-DD.zip` uma vez por dia, só se

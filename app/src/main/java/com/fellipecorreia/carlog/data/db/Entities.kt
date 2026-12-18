@@ -217,3 +217,24 @@ data class Attachment(
     val title: String? = null,
     val addedOn: LocalDate,
 )
+
+/**
+ * Uma CNH da casa. Não é de um veículo: aparece na garagem, e o app avisa
+ * quando a validade se aproxima. O arquivo (PDF da CNH digital ou foto) fica
+ * na mesma pasta dos anexos. Banco 4, backup formato 5.
+ */
+@Serializable
+@Entity(tableName = "driver_license")
+data class DriverLicense(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Nome do titular, como no documento. */
+    val holder: String,
+    /** Número de registro: é com ele que se consultam pontos e multas. */
+    val number: String? = null,
+    /** Ex.: "AB". */
+    val categories: String? = null,
+    val expiresOn: LocalDate,
+    /** Só o nome, em `filesDir/attachments`, como [Attachment.fileName]. */
+    val fileName: String? = null,
+    val notes: String? = null,
+)

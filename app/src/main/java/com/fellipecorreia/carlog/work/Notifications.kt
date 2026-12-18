@@ -20,15 +20,16 @@ object Notifications {
     const val EXTRA_VEHICLE_ID = "com.fellipecorreia.carlog.VEHICLE_ID"
     const val EXTRA_OPEN_SETTINGS = "com.fellipecorreia.carlog.OPEN_SETTINGS"
 
-    /** Ids fixos; os dos planos começam acima destes. */
+    /** Ids fixos; os das CNHs vão de 100 a 999, e os dos planos começam em 1.000. */
     const val ID_BACKUP_FAILED = 1
     fun planNotificationId(planId: Long): Int = 1_000 + planId.toInt()
+    fun licenseNotificationId(licenseId: Long): Int = 100 + licenseId.toInt()
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_REMINDERS, "Lembretes de manutenção", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Aviso quando uma manutenção programada está perto de vencer ou vencida." },
+                .apply { description = "Aviso quando uma manutenção programada ou uma CNH está perto de vencer ou vencida." },
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_BACKUP, "Backup automático", NotificationManager.IMPORTANCE_DEFAULT)
@@ -45,6 +46,10 @@ object Notifications {
 
     fun openVehicle(context: Context, vehicleId: Long): PendingIntent =
         pending(context, vehicleId.toInt(), Intent(context, MainActivity::class.java).putExtra(EXTRA_VEHICLE_ID, vehicleId))
+
+    /** Abre o app onde ele estiver (a garagem, se estava fechado). */
+    fun openApp(context: Context): PendingIntent =
+        pending(context, -2, Intent(context, MainActivity::class.java))
 
     fun openSettings(context: Context): PendingIntent =
         pending(context, -1, Intent(context, MainActivity::class.java).putExtra(EXTRA_OPEN_SETTINGS, true))

@@ -20,6 +20,7 @@ import com.fellipecorreia.carlog.AppContainer
 import com.fellipecorreia.carlog.CarLogApplication
 import com.fellipecorreia.carlog.ui.fuel.FuelFormScreen
 import com.fellipecorreia.carlog.ui.garage.GarageScreen
+import com.fellipecorreia.carlog.ui.license.LicenseFormScreen
 import com.fellipecorreia.carlog.ui.plan.PlanFormScreen
 import com.fellipecorreia.carlog.ui.reports.ReportsScreen
 import com.fellipecorreia.carlog.ui.service.ServiceFormScreen
@@ -39,6 +40,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class PlanFormRoute(val vehicleId: Long, val planId: Long = 0)
 @Serializable data class FuelFormRoute(val vehicleId: Long, val fuelId: Long = 0)
 @Serializable object ReportsRoute
+@Serializable data class LicenseFormRoute(val licenseId: Long = 0)
 
 /** Onde abrir quando o app vem de uma notificação. */
 sealed interface Destination {
@@ -74,6 +76,14 @@ fun AppNavHost(destination: MutableStateFlow<Destination?>) {
                 onAddVehicle = { nav.navigate(VehicleFormRoute()) },
                 onOpenSettings = { nav.navigate(SettingsRoute) },
                 onOpenReports = { nav.navigate(ReportsRoute) },
+                onOpenLicense = { nav.navigate(LicenseFormRoute(it)) },
+                onAddLicense = { nav.navigate(LicenseFormRoute()) },
+            )
+        }
+        composable<LicenseFormRoute> { entry ->
+            LicenseFormScreen(
+                licenseId = entry.toRoute<LicenseFormRoute>().licenseId,
+                onDone = { nav.popBackStack() },
             )
         }
         composable<VehicleDetailRoute> { entry ->

@@ -22,14 +22,17 @@ import androidx.room.TypeConverters
         ServicePlanRef::class,
         FuelEntry::class,
         Attachment::class,
+        DriverLicense::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // 1 -> 2 (v0.3.0): tabelas novas de abastecimento e de fotos.
         AutoMigration(from = 1, to = 2),
         // 2 -> 3 (v0.4.0): dados do documento no veículo (ano modelo, cor, RENAVAM, chassi).
         AutoMigration(from = 2, to = 3),
+        // 3 -> 4 (v0.5.0): tabela nova de habilitações (CNH).
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @TypeConverters(Converters::class)
@@ -39,6 +42,7 @@ abstract class CarLogDatabase : RoomDatabase() {
     abstract fun serviceDao(): ServiceDao
     abstract fun planDao(): PlanDao
     abstract fun fuelDao(): FuelDao
+    abstract fun licenseDao(): LicenseDao
     abstract fun backupDao(): BackupDao
 
     companion object {

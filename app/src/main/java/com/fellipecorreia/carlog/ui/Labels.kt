@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.fellipecorreia.carlog.data.db.DriverLicense
 import com.fellipecorreia.carlog.data.db.FuelType
 import com.fellipecorreia.carlog.data.db.MaintenancePlan
 import com.fellipecorreia.carlog.data.db.ServiceCategory
@@ -15,7 +16,11 @@ import com.fellipecorreia.carlog.data.db.Vehicle
 import com.fellipecorreia.carlog.data.db.VehicleType
 import com.fellipecorreia.carlog.domain.DueLevel
 import com.fellipecorreia.carlog.domain.Format
+import com.fellipecorreia.carlog.domain.LICENSE_WARN_DAYS
 import com.fellipecorreia.carlog.domain.PlanStatus
+import java.time.LocalDate
+import java.time.Period
+import java.time.temporal.ChronoUnit
 
 val VehicleType.label: String
     get() = when (this) {
@@ -124,6 +129,33 @@ val PlanStatus.remainingText: String
             if (dueKm != null) "atualize o km do veículo" else "sem intervalo definido"
         }
     }
+
+/** "Categoria AB · registro 01234567890". */
+val DriverLicense.subtitle: String
+    get() = listOfNotNull(
+        categories?.takeIf { it.isNotBlank() }?.let { "Categoria $it" },
+        number?.takeIf { it.isNotBlank() }?.let { "registro $it" },
+    ).joinToString(" · ")
+
+/** "faltam 6 anos e 5 meses", "faltam 45 dias", "vence hoje", "venceu há 3 dias". */
+fun licenseRemainingText(expiresOn: LocalDate, today: LocalDate): String {
+    val days = ChronoUnit.DAYS.between(today, expiresOn)
+    if (days <= LICENSE_WARN_DAYS) {
+        return when {
+            days > 1 -> "faltam $days dias"
+            days == 1L -> "falta 1 dia"
+            days == 0L -> "vence hoje"
+            days == -1L -> "venceu ontem"
+            else -> "venceu há ${-days} dias"
+        }
+    }
+    val period = Period.between(today, expiresOn)
+    val years = period.years.takeIf { it > 0 }?.let { if (it == 1) "1 ano" else "$it anos" }
+    val months = period.months.takeIf { it > 0 }?.let { if (it == 1) "1 mês" else "$it meses" }
+    val parts = listOfNotNull(years, months).ifEmpty { listOf("$days dias") }
+    val verb = if (years == null && period.months == 1) "falta" else "faltam"
+    return "$verb " + parts.joinToString(" e ")
+}
 
 @Composable
 fun DueLevel.color(): Color = when (this) {

@@ -1,6 +1,7 @@
 package com.fellipecorreia.carlog.backup
 
 import com.fellipecorreia.carlog.data.db.BackupDao
+import com.fellipecorreia.carlog.data.db.DriverLicense
 import com.fellipecorreia.carlog.data.db.ServicePlanRef
 import com.fellipecorreia.carlog.data.db.Vehicle
 
@@ -105,10 +106,45 @@ internal class BackupMerge(private val dao: BackupDao) {
         }
         dao.insertAttachments(attachments)
 
+        val licenses = dao.licenses().toMutableList()
+        val licenseFiles = mutableListOf<String>()
+        var newLicenses = 0
+        for (incoming in data.licenses) {
+            val match = licenses.find { sameLicense(it, incoming) }
+            if (match == null) {
+                val id = dao.insertLicense(incoming.copy(id = 0))
+                licenses += incoming.copy(id = id)
+                incoming.fileName?.let { licenseFiles += it }
+                newLicenses++
+                continue
+            }
+            // Validade mais longa = documento renovado: ele passa a valer. Fora
+            // isso, como no veículo, só completa o que está vazio.
+            val renewed = incoming.expiresOn > match.expiresOn
+            val filled = match.copy(
+                number = match.number?.takeIf { it.isNotBlank() } ?: incoming.number,
+                categories = if (renewed && !incoming.categories.isNullOrBlank()) incoming.categories
+                else match.categories?.takeIf { it.isNotBlank() } ?: incoming.categories,
+                expiresOn = maxOf(match.expiresOn, incoming.expiresOn),
+                fileName = if (renewed && incoming.fileName != null) incoming.fileName else match.fileName ?: incoming.fileName,
+                notes = match.notes?.takeIf { it.isNotBlank() } ?: incoming.notes,
+            )
+            if (filled != match) dao.updateLicense(filled)
+            filled.fileName?.takeIf { it != match.fileName }?.let { licenseFiles += it }
+        }
+
         return Result(
-            BackupSummary(newVehicles, inserted.size, newFuel, attachments.size),
-            attachments.map { it.fileName }.distinct(),
+            BackupSummary(newVehicles, inserted.size, newFuel, attachments.size, newLicenses),
+            (attachments.map { it.fileName } + licenseFiles).distinct(),
         )
+    }
+
+    /** Mesmo número de registro; sem número, mesmo titular. */
+    private fun sameLicense(a: DriverLicense, b: DriverLicense): Boolean {
+        val numberA = a.number?.filter(Char::isLetterOrDigit).orEmpty()
+        val numberB = b.number?.filter(Char::isLetterOrDigit).orEmpty()
+        if (numberA.isNotEmpty() && numberB.isNotEmpty()) return numberA == numberB
+        return a.holder.trim().equals(b.holder.trim(), ignoreCase = true)
     }
 
     private fun sameVehicle(a: Vehicle, b: Vehicle): Boolean {
