@@ -89,6 +89,9 @@ interface OdometerDao {
     @Query("SELECT * FROM odometer_reading WHERE vehicleId = :vehicleId ORDER BY date DESC, km DESC")
     fun observeForVehicle(vehicleId: Long): Flow<List<OdometerReading>>
 
+    @Query("SELECT * FROM odometer_reading WHERE vehicleId = :vehicleId")
+    suspend fun getForVehicle(vehicleId: Long): List<OdometerReading>
+
     @Insert
     suspend fun insert(reading: OdometerReading): Long
 

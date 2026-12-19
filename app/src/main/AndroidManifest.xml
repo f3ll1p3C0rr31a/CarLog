@@ -3,10 +3,16 @@
 
     <!-- Lembretes de manutenção e aviso de falha do backup automático. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Só para o servidor que o usuário configurar (o Nextcloud dele). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".CarLogApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

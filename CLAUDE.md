@@ -37,9 +37,10 @@ cima (`adb install -r`): a build de debug tem outro id e não pega os dados.
   um passo já publicado não se altera.
 - **Dado pessoal do usuário** (documento, contrato, recibo com nome, CPF,
   endereço, placa) chega ao celular por um pacote de importação gerado fora do
-  repositório, em `~/Documentos/CarLog-privado/`, no mesmo formato do backup,
-  e entra pelo "Importar e somar". Nunca no repositório, nunca no APK (o APK é
-  público nas Releases).
+  repositório, em `~/Documentos/CarLog-privado/`, no mesmo formato do backup.
+  O pacote vai para a pasta `Entrada` do CarLog no Nextcloud do usuário, e o
+  app o importa ao sincronizar ("Importar e somar"). Nunca no repositório,
+  nunca no APK (o APK é público nas Releases), nunca por Google Drive.
 - **Entidades = formato do backup**: renomear campo ou constante de enum quebra a
   restauração de backups antigos. Adicione campo com valor padrão.
 - **AGP 9**: testes de unidade só existem na variante debug (`testDebugUnitTest`).

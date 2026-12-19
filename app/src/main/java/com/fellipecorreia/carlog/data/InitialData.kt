@@ -3,6 +3,7 @@ package com.fellipecorreia.carlog.data
 import com.fellipecorreia.carlog.data.db.CarLogDatabase
 import com.fellipecorreia.carlog.data.db.FuelType
 import com.fellipecorreia.carlog.data.db.MaintenancePlan
+import com.fellipecorreia.carlog.data.db.OdometerReading
 import com.fellipecorreia.carlog.data.db.PartItem
 import com.fellipecorreia.carlog.data.db.ServiceCategory
 import com.fellipecorreia.carlog.data.db.ServicePlanRef
@@ -25,6 +26,7 @@ internal object InitialData {
     val steps: List<suspend (CarLogDatabase) -> Unit> = listOf(
         ::vehicles,        // 1 — v0.2.0
         ::onlinePurchases, // 2 — v0.2.1
+        ::advPurchaseAndInspections, // 3 — v0.6.0
     )
 
     /** Só com o banco vazio: quem já cadastrou veículos não recebe estes. */
@@ -139,6 +141,40 @@ internal object InitialData {
                 part("Válvula termostática 82 °C", 7_486),
             )
         }
+    }
+
+    /**
+     * A compra da ADV, pelo pedido de venda (16.481 km em 30/12/2024; o passo 1
+     * tinha só uma estimativa, 17.000), e os km das vistorias do DETRAN. As duas
+     * primeiras são do dono anterior: ficam no histórico, mas não contam como km
+     * rodado por ele. O km da compra só muda se ainda for a estimativa.
+     */
+    private suspend fun advPurchaseAndInspections(db: CarLogDatabase) {
+        val vehicles = db.vehicleDao()
+        val adv = vehicles.getAll().find {
+            it.brand.equals("Honda", ignoreCase = true) && it.model.contains("ADV", ignoreCase = true)
+        } ?: return
+        vehicles.update(
+            adv.copy(
+                purchasedOn = adv.purchasedOn ?: LocalDate.of(2024, 12, 30),
+                initialOdometerKm = if (adv.initialOdometerKm == null || adv.initialOdometerKm == 17_000) {
+                    16_481
+                } else {
+                    adv.initialOdometerKm
+                },
+            ),
+        )
+        val odometer = db.odometerDao()
+        val existing = odometer.getForVehicle(adv.id)
+        listOf(
+            OdometerReading(vehicleId = adv.id, date = LocalDate.of(2022, 9, 1), km = 4_183, note = "Vistoria do DETRAN"),
+            OdometerReading(vehicleId = adv.id, date = LocalDate.of(2023, 3, 6), km = 9_890, note = "Vistoria do DETRAN"),
+            OdometerReading(
+                vehicleId = adv.id, date = LocalDate.of(2025, 1, 13), km = 17_808,
+                note = "Vistoria do DETRAN, na transferência",
+            ),
+        ).filter { r -> existing.none { it.date == r.date && it.km == r.km } }
+            .forEach { odometer.insert(it) }
     }
 
     private fun part(name: String, priceCents: Long, brand: String? = null, position: String? = null) =

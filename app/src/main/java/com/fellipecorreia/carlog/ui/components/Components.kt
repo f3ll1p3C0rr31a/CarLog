@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -190,20 +191,67 @@ fun DateField(
         )
     }
     if (open) {
-        // O DatePicker trabalha em milissegundos UTC à meia-noite.
-        val state = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * MILLIS_PER_DAY)
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { onDateChange(LocalDate.ofEpochDay(it / MILLIS_PER_DAY)) }
-                    open = false
-                }) { Text("OK") }
+        DatePickerPopup(date, onPicked = onDateChange, onClose = { open = false })
+    }
+}
+
+/** Data que pode ficar em branco, como a da compra de um veículo. */
+@Composable
+fun OptionalDateField(
+    label: String,
+    date: LocalDate?,
+    onDateChange: (LocalDate?) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    supportingText: String? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedTextField(
+            value = date?.let(Format::date).orEmpty(),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            supportingText = supportingText?.let { { Text(it) } },
+            trailingIcon = {
+                if (date != null) {
+                    IconButton(onClick = { onDateChange(null) }) {
+                        Icon(Icons.Outlined.Clear, contentDescription = "Apagar $label")
+                    }
+                } else {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancelar") } },
-        ) {
-            DatePicker(state = state)
-        }
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Cobre o campo menos o ícone da direita, que apaga a data.
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(end = if (date != null) 48.dp else 0.dp)
+                .clickable(role = Role.Button) { open = true }
+                .semantics { contentDescription = "$label: ${date?.let(Format::date) ?: "não informada"}" },
+        )
+    }
+    if (open) {
+        DatePickerPopup(date ?: LocalDate.now(), onPicked = onDateChange, onClose = { open = false })
+    }
+}
+
+@Composable
+private fun DatePickerPopup(initial: LocalDate, onPicked: (LocalDate) -> Unit, onClose: () -> Unit) {
+    // O DatePicker trabalha em milissegundos UTC à meia-noite.
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial.toEpochDay() * MILLIS_PER_DAY)
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPicked(LocalDate.ofEpochDay(it / MILLIS_PER_DAY)) }
+                onClose()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+    ) {
+        DatePicker(state = state)
     }
 }
 

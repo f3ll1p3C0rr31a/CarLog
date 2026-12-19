@@ -5,23 +5,35 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -43,19 +59,28 @@ import com.fellipecorreia.carlog.BuildConfig
 import com.fellipecorreia.carlog.backup.BackupManager
 import com.fellipecorreia.carlog.backup.BackupSummary
 import com.fellipecorreia.carlog.domain.Format
+import com.fellipecorreia.carlog.server.BackupRetention
+import com.fellipecorreia.carlog.server.DavEntry
+import com.fellipecorreia.carlog.server.ServerFolder
+import com.fellipecorreia.carlog.server.ServerSync
 import com.fellipecorreia.carlog.ui.carLogViewModel
 import com.fellipecorreia.carlog.ui.components.ConfirmDialog
 import com.fellipecorreia.carlog.ui.components.FormScaffold
+import com.fellipecorreia.carlog.ui.components.FormTextField
 import com.fellipecorreia.carlog.work.AutoBackup
 import com.fellipecorreia.carlog.work.Notifications
 import com.fellipecorreia.carlog.work.Reminders
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 class SettingsViewModel(
     private val backup: BackupManager,
     private val autoBackup: AutoBackup,
     private val reminders: Reminders,
+    private val server: ServerSync,
 ) : ViewModel() {
     var busy by mutableStateOf(false)
         private set
@@ -71,6 +96,20 @@ class SettingsViewModel(
     var autoError by mutableStateOf<String?>(null)
         private set
 
+    var serverConfig by mutableStateOf<ServerSync.Config?>(null)
+        private set
+    var serverLastSync by mutableStateOf<Instant?>(null)
+        private set
+    var serverError by mutableStateOf<String?>(null)
+        private set
+    var serverAddress by mutableStateOf("")
+    var serverUser by mutableStateOf("")
+    var serverPassword by mutableStateOf("")
+    var serverFolder by mutableStateOf(ServerFolder.DEFAULT)
+    /** Backups do servidor, enquanto o usuário escolhe qual restaurar. */
+    var serverBackups by mutableStateOf<List<DavEntry>?>(null)
+        private set
+
     init {
         refresh()
     }
@@ -81,6 +120,52 @@ class SettingsViewModel(
         autoFolder = autoBackup.folderName()
         autoLastSaved = autoBackup.lastSaved
         autoError = autoBackup.lastError
+        serverConfig = server.config
+        serverLastSync = server.lastSynced
+        serverError = server.lastError
+    }
+
+    fun connectServer() = perform {
+        val url = server.connect(serverAddress, serverUser, serverPassword, serverFolder)
+        serverPassword = ""
+        "Conectado a $url. " + describe(server.sync())
+    }
+
+    fun syncServer() = perform { describe(server.sync()) }
+
+    fun disconnectServer() = perform {
+        server.disconnect()
+        "Servidor desconectado. O que já está lá continua lá."
+    }
+
+    fun loadServerBackups() = perform {
+        val list = server.listBackups()
+        if (list.isEmpty()) return@perform "Nenhum backup no servidor ainda."
+        serverBackups = list
+        null
+    }
+
+    fun closeServerBackups() {
+        serverBackups = null
+    }
+
+    fun restoreFromServer(name: String) = perform {
+        serverBackups = null
+        "Backup $name restaurado: " + server.restore(name).text + "."
+    }
+
+    private fun describe(outcome: ServerSync.Outcome): String = when (outcome) {
+        ServerSync.Outcome.Disabled -> "Nenhum servidor configurado."
+        is ServerSync.Outcome.Failed -> "A sincronização falhou: ${outcome.message}"
+        is ServerSync.Outcome.Done -> {
+            val r = outcome.report
+            listOfNotNull(
+                r.importedSummary?.let { "Importado de ${r.imported.joinToString()}: ${it.text}." },
+                r.backupName?.let { "Backup $it enviado." } ?: "Backup: nada mudou.",
+                if (r.uploaded > 0) "${r.uploaded} documento(s) copiado(s)." else null,
+                if (r.removed > 0) "${r.removed} removido(s) da cópia." else null,
+            ).joinToString(" ")
+        }
     }
 
     fun export(uri: Uri) = perform { "Backup salvo: " + backup.export(uri).text + "." }
@@ -117,7 +202,8 @@ class SettingsViewModel(
         is AutoBackup.Outcome.Failed -> "$prefix falhou: ${outcome.message}"
     }
 
-    private fun perform(action: suspend () -> String) {
+    /** Roda [action] com o botão travado; o texto que ela devolve vira aviso (null: nenhum). */
+    private fun perform(action: suspend () -> String?) {
         viewModelScope.launch {
             busy = true
             message = try {
@@ -133,7 +219,8 @@ class SettingsViewModel(
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
-    val vm = carLogViewModel { SettingsViewModel(it.backup, it.autoBackup, it.reminders) }
+    val vm = carLogViewModel { SettingsViewModel(it.backup, it.autoBackup, it.reminders, it.serverSync) }
+    var pendingServerRestore by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
@@ -164,11 +251,13 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 
     FormScaffold(title = "Configurações", onBack = onBack, snackbarHostState = snackbar) {
-        Text("Backup automático", style = MaterialTheme.typography.titleLarge)
+        ServerSection(vm)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text("Backup automático em pasta", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Uma vez por dia, se algo mudou, o app salva um backup (.zip, com os anexos) na pasta " +
-                "escolhida e guarda os 10 mais recentes. Escolha uma pasta que saia do celular, " +
-                "como uma sincronizada com o Nextcloud ou o Syncthing.",
+            "Uma vez por dia, se algo mudou, o app salva um backup (.zip, com os anexos) numa pasta " +
+                "do celular e guarda os 10 mais recentes. Com o servidor ligado, é opcional.",
             style = MaterialTheme.typography.bodyMedium,
         )
         if (vm.autoEnabled) {
@@ -250,6 +339,42 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
     }
 
+    vm.serverBackups?.let { list ->
+        AlertDialog(
+            onDismissRequest = vm::closeServerBackups,
+            title = { Text("Restaurar do servidor") },
+            text = {
+                LazyColumn {
+                    items(list, key = { it.name }) { entry ->
+                        Text(
+                            listOfNotNull(
+                                BackupRetention.dateOf(entry.name)?.let(Format::date) ?: entry.name,
+                                entry.size?.let(::fileSize),
+                            ).joinToString(" · "),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { pendingServerRestore = entry.name }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::closeServerBackups) { Text("Cancelar") } },
+        )
+    }
+    pendingServerRestore?.let { name ->
+        ConfirmDialog(
+            title = "Restaurar $name?",
+            text = "Todos os dados atuais deste celular, inclusive os anexos, serão substituídos pelos desse backup.",
+            confirmLabel = "Restaurar",
+            onConfirm = {
+                pendingServerRestore = null
+                vm.restoreFromServer(name)
+            },
+            onDismiss = { pendingServerRestore = null },
+        )
+    }
+
     pendingRestore?.let { uri ->
         ConfirmDialog(
             title = "Restaurar backup?",
@@ -260,6 +385,86 @@ fun SettingsScreen(onBack: () -> Unit) {
                 vm.restore(uri)
             },
             onDismiss = { pendingRestore = null },
+        )
+    }
+}
+
+/** 2_400_000 -> "2,3 MB"; 52_000 -> "51 KB". */
+private fun fileSize(bytes: Long): String =
+    if (bytes < 1_048_576) "${(bytes + 1023) / 1024} KB" else "${Format.decimal(bytes / 1_048_576.0, 1)} MB"
+
+@Composable
+private fun ServerSection(vm: SettingsViewModel) {
+    Text("Servidor (Nextcloud)", style = MaterialTheme.typography.titleLarge)
+    Text(
+        "Todo dia, na pasta do app no seu Nextcloud, o app traz os pacotes deixados em Entrada, envia um backup " +
+            "para Backups e mantém em Documentos uma cópia de cada documento, que abre no Nextcloud mesmo sem o " +
+            "celular. Nada passa pelo Google.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    val config = vm.serverConfig
+    if (config != null) {
+        Text(
+            listOfNotNull(
+                "${config.user} em ${config.url}",
+                "Pasta: ${config.folder}",
+                vm.serverLastSync?.let {
+                    "Última sincronização: " + DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
+                        .format(it.atZone(ZoneId.systemDefault()))
+                } ?: "Ainda não sincronizou.",
+            ).joinToString("\n"),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        vm.serverError?.let {
+            Text("Último erro: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+        WideButton(Icons.Outlined.CloudSync, "Sincronizar agora", enabled = !vm.busy, primary = true, onClick = vm::syncServer)
+        WideButton(Icons.Outlined.CloudDownload, "Restaurar do servidor", enabled = !vm.busy, onClick = vm::loadServerBackups)
+        TextButton(onClick = vm::disconnectServer, enabled = !vm.busy) { Text("Desconectar") }
+    } else {
+        Text("Desligado.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        FormTextField(
+            vm.serverAddress, { vm.serverAddress = it }, "Endereço",
+            keyboardType = KeyboardType.Uri,
+            capitalization = KeyboardCapitalization.None,
+            supportingText = "O da rede de casa, que o celular alcança pelo Tailscale. Ex.: 192.168.0.10:8080",
+        )
+        FormTextField(
+            vm.serverUser, { vm.serverUser = it }, "Usuário",
+            capitalization = KeyboardCapitalization.None,
+        )
+        FormTextField(
+            vm.serverFolder, { vm.serverFolder = it }, "Pasta no Nextcloud",
+            capitalization = KeyboardCapitalization.None,
+            supportingText = "Onde ficam Entrada, Backups e Documentos. Pastas separadas por /; as que faltarem são criadas.",
+        )
+        var visible by remember { mutableStateOf(false) }
+        OutlinedTextField(
+            value = vm.serverPassword,
+            onValueChange = { vm.serverPassword = it },
+            label = { Text("Senha de app") },
+            singleLine = true,
+            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            trailingIcon = {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (visible) "Esconder senha" else "Mostrar senha",
+                    )
+                }
+            },
+            supportingText = {
+                Text("Crie uma só para o CarLog no Nextcloud: Configurações pessoais → Segurança → Criar nova senha de app.")
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        WideButton(
+            Icons.Outlined.Cloud, "Conectar",
+            enabled = !vm.busy && vm.serverAddress.isNotBlank() && vm.serverUser.isNotBlank() && vm.serverPassword.isNotBlank(),
+            primary = true,
+            onClick = vm::connectServer,
         )
     }
 }

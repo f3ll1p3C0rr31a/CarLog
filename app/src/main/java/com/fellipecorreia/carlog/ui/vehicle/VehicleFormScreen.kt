@@ -30,6 +30,7 @@ import com.fellipecorreia.carlog.ui.components.ConfirmDialog
 import com.fellipecorreia.carlog.ui.components.FormError
 import com.fellipecorreia.carlog.ui.components.FormScaffold
 import com.fellipecorreia.carlog.ui.components.FormTextField
+import com.fellipecorreia.carlog.ui.components.OptionalDateField
 import com.fellipecorreia.carlog.ui.components.SelectField
 import com.fellipecorreia.carlog.ui.label
 import kotlinx.coroutines.launch
@@ -49,6 +50,7 @@ class VehicleFormViewModel(
     var plate by mutableStateOf("")
     var fuel by mutableStateOf(FuelType.FLEX)
     var initialKm by mutableStateOf("")
+    var purchasedOn by mutableStateOf<LocalDate?>(null)
     var notes by mutableStateOf("")
     var color by mutableStateOf("")
     var renavam by mutableStateOf("")
@@ -72,6 +74,7 @@ class VehicleFormViewModel(
                     plate = v.plate.orEmpty()
                     fuel = v.fuel
                     initialKm = v.initialOdometerKm?.toString().orEmpty()
+                    purchasedOn = v.purchasedOn
                     notes = v.notes.orEmpty()
                     color = v.color.orEmpty()
                     renavam = v.renavam.orEmpty()
@@ -96,6 +99,7 @@ class VehicleFormViewModel(
             Parse.renavam(it) ?: return fail("RENAVAM inválido: são 11 dígitos.")
         }
         val kmValue = initialKm.takeIf { it.isNotBlank() }?.let { Parse.km(it) ?: return fail("Km inválido.") }
+        if (purchasedOn?.isAfter(LocalDate.now()) == true) return fail("A data da compra está no futuro.")
         val vehicle = Vehicle(
             id = vehicleId,
             type = type,
@@ -111,6 +115,7 @@ class VehicleFormViewModel(
             color = color.trim().ifEmpty { null },
             renavam = renavamValue,
             chassis = Parse.chassis(chassis).ifEmpty { null },
+            purchasedOn = purchasedOn,
         )
         saving = true
         error = null
@@ -181,6 +186,10 @@ fun VehicleFormScreen(
                 keyboardType = KeyboardType.Number,
                 suffix = "km",
                 supportingText = "Para saber quanto você já rodou com ele.",
+            )
+            OptionalDateField(
+                "Data da compra (opcional)", vm.purchasedOn, { vm.purchasedOn = it },
+                supportingText = "Dá a média por mês. Km de antes dela fica no histórico, mas não conta como seu.",
             )
             FormTextField(
                 vm.renavam, { vm.renavam = it }, "RENAVAM (opcional)",

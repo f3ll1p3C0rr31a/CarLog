@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AlertDialog
@@ -68,6 +69,7 @@ import com.fellipecorreia.carlog.data.db.Attachment
 import com.fellipecorreia.carlog.data.db.OdometerReading
 import com.fellipecorreia.carlog.domain.Consumption
 import com.fellipecorreia.carlog.domain.Format
+import com.fellipecorreia.carlog.domain.Ownership
 import com.fellipecorreia.carlog.domain.FuelStat
 import com.fellipecorreia.carlog.domain.Parse
 import com.fellipecorreia.carlog.domain.PlanStatus
@@ -186,7 +188,7 @@ fun VehicleDetailScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { HeaderCard(current.overview, onUpdateKm = { showKmDialog = true }) }
+            item { HeaderCard(current.overview, current.ownership, onUpdateKm = { showKmDialog = true }) }
 
             item {
                 PrimaryTabRow(selectedTabIndex = tab) {
@@ -256,12 +258,14 @@ fun VehicleDetailScreen(
                     when (it) {
                         is HistoryItem.Service -> "s-${it.record.id}"
                         is HistoryItem.Km -> "k-${it.reading.id}"
+                        is HistoryItem.Purchase -> "purchase"
                     }
                 },
             ) { item ->
                 when (item) {
                     is HistoryItem.Service -> ServiceCard(item, onClick = { onOpenService(item.record.id) })
                     is HistoryItem.Km -> KmRow(item.reading, onClick = { readingToDelete = item.reading })
+                    is HistoryItem.Purchase -> PurchaseRow(item, onClick = onEdit)
                 }
             }
         }
@@ -303,7 +307,7 @@ fun VehicleDetailScreen(
 }
 
 @Composable
-private fun HeaderCard(overview: VehicleOverview, onUpdateKm: () -> Unit) {
+private fun HeaderCard(overview: VehicleOverview, ownership: Ownership?, onUpdateKm: () -> Unit) {
     val vehicle = overview.vehicle
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -326,14 +330,19 @@ private fun HeaderCard(overview: VehicleOverview, onUpdateKm: () -> Unit) {
                 overview.currentKm?.let(Format::km) ?: "Km não informado",
                 style = MaterialTheme.typography.headlineMedium,
             )
-            val initial = vehicle.initialOdometerKm
-            val current = overview.currentKm
-            if (initial != null && current != null && current > initial) {
+            if (ownership != null) {
                 Text(
-                    "${Format.km(current - initial)} rodados desde a compra",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "${Format.km(ownership.kmDriven)} rodados desde a compra" +
+                        (ownership.since?.let { ", em ${Format.date(it)}" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
+                ownership.kmPerMonth?.let {
+                    Text(
+                        "Média de ${Format.km(it)} por mês",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onUpdateKm) {
@@ -562,9 +571,36 @@ private fun KmRow(reading: OdometerReading, onClick: () -> Unit) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            "Km atualizado para ${Format.km(reading.km)} em ${Format.date(reading.date)}",
+            reading.note?.takeIf { it.isNotBlank() }
+                ?.let { "$it: ${Format.km(reading.km)} em ${Format.date(reading.date)}" }
+                ?: "Km atualizado para ${Format.km(reading.km)} em ${Format.date(reading.date)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** A compra, no histórico. Tocar abre o cadastro, onde ficam a data e o km. */
+@Composable
+private fun PurchaseRow(item: HistoryItem.Purchase, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = "Editar veículo", onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.Key,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "Compra em ${Format.date(item.date)}" + (item.km?.let { ", com ${Format.km(it)}" } ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

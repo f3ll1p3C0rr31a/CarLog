@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    O app só fala com o Nextcloud que o usuário configurar. Na rede de casa ele
+    costuma estar sem HTTPS, alcançado pelo Tailscale, cujo túnel já é cifrado.
+    Como o endereço não é conhecido aqui, o HTTP é liberado, e o próprio app
+    recusa http:// fora da rede local e do Tailscale (ServerAddress.isLocal).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

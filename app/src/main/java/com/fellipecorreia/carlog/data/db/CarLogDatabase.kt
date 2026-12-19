@@ -24,7 +24,7 @@ import androidx.room.TypeConverters
         Attachment::class,
         DriverLicense::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // 1 -> 2 (v0.3.0): tabelas novas de abastecimento e de fotos.
@@ -33,6 +33,8 @@ import androidx.room.TypeConverters
         AutoMigration(from = 2, to = 3),
         // 3 -> 4 (v0.5.0): tabela nova de habilitações (CNH).
         AutoMigration(from = 3, to = 4),
+        // 4 -> 5 (v0.6.0): data da compra no veículo e observação na leitura de km.
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @TypeConverters(Converters::class)

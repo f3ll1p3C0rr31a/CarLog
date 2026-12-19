@@ -6,6 +6,7 @@ import com.fellipecorreia.carlog.backup.BackupManager
 import com.fellipecorreia.carlog.data.AttachmentStore
 import com.fellipecorreia.carlog.data.CarLogRepository
 import com.fellipecorreia.carlog.data.db.CarLogDatabase
+import com.fellipecorreia.carlog.server.ServerSync
 import com.fellipecorreia.carlog.work.AutoBackup
 import com.fellipecorreia.carlog.work.Notifications
 import com.fellipecorreia.carlog.work.Reminders
@@ -24,6 +25,10 @@ class AppContainer(context: Context) {
     val backup = BackupManager(context, database, prefs, files)
     val reminders = Reminders(context, repository, prefs)
     val autoBackup = AutoBackup(context, backup, prefs)
+    val serverSync = ServerSync(
+        context, backup, files,
+        context.getSharedPreferences(ServerSync.PREFS_NAME, Context.MODE_PRIVATE),
+    )
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 

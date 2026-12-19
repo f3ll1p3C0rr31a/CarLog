@@ -17,8 +17,11 @@ import com.fellipecorreia.carlog.data.db.Vehicle
 import com.fellipecorreia.carlog.domain.Consumption
 import com.fellipecorreia.carlog.domain.Expense
 import com.fellipecorreia.carlog.domain.LastDone
+import com.fellipecorreia.carlog.domain.Ownership
 import com.fellipecorreia.carlog.domain.PlanStatus
 import com.fellipecorreia.carlog.domain.consumption
+import com.fellipecorreia.carlog.domain.ownedPoints
+import com.fellipecorreia.carlog.domain.ownership
 import com.fellipecorreia.carlog.domain.planStatus
 import com.fellipecorreia.carlog.domain.urgencyOrder
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +50,9 @@ sealed interface HistoryItem {
         override val date: LocalDate get() = reading.date
         override val km: Int get() = reading.km
     }
+
+    /** A compra do veículo, com o km de então: vem do cadastro, não é um registro. */
+    data class Purchase(override val date: LocalDate, override val km: Int?) : HistoryItem
 }
 
 data class VehicleDetail(
@@ -56,6 +62,8 @@ data class VehicleDetail(
     val totalSpentCents: Long,
     val fuel: Consumption,
     val documents: List<Attachment>,
+    /** Null sem km na compra ou sem ter rodado desde ela. */
+    val ownership: Ownership?,
 )
 
 data class ServiceWithDetails(
@@ -128,9 +136,24 @@ class CarLogRepository(
         val serviceItems = services.map {
             HistoryItem.Service(it, it.laborCents + (partsByService[it.id] ?: 0), countByService[it.id] ?: 0)
         }
-        val history = (serviceItems + readings.map { HistoryItem.Km(it) })
+        val vehicle = overview.vehicle
+        val purchase = vehicle.purchasedOn?.let { HistoryItem.Purchase(it, vehicle.initialOdometerKm) }
+        val history = (serviceItems + readings.map { HistoryItem.Km(it) } + listOfNotNull(purchase))
             .sortedWith(compareByDescending<HistoryItem> { it.date }.thenByDescending { it.km ?: 0 })
-        VehicleDetail(overview, history, serviceItems.sumOf { it.totalCents }, consumption(fuel), documents)
+        // A data do km atual: a do registro com o maior km.
+        val kmDate = (
+            services.mapNotNull { s -> s.odometerKm?.let { it to s.date } } +
+                readings.map { it.km to it.date } +
+                fuel.map { it.odometerKm to it.date }
+            ).maxWithOrNull(compareBy({ it.first }, { it.second }))?.second
+        VehicleDetail(
+            overview,
+            history,
+            serviceItems.sumOf { it.totalCents },
+            consumption(fuel),
+            documents,
+            ownership(vehicle, overview.currentKm, kmDate),
+        )
     }
 
     fun observeReportInput(): Flow<ReportInput> = combine(
@@ -141,7 +164,7 @@ class CarLogRepository(
     ) { vehicles, services, fuel, points ->
         val expenses = services.map { Expense(it.vehicleId, it.date, it.totalCents, it.category) } +
             fuel.map { Expense(it.vehicleId, it.date, it.totalCents, null) }
-        ReportInput(vehicles, expenses, points)
+        ReportInput(vehicles, expenses, ownedPoints(vehicles, points))
     }
 
     suspend fun currentKm(vehicleId: Long): Int? =

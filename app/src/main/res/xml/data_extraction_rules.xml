@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Nada do app vai para o backup do Android na nuvem do Google: documentos,
+    CNH e a senha do servidor ficam só no celular e no servidor do usuário.
+    A cópia de segurança é a do próprio app (Nextcloud ou pasta escolhida).
+    A transferência direta de um celular para outro, sem nuvem, continua.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+</data-extraction-rules>

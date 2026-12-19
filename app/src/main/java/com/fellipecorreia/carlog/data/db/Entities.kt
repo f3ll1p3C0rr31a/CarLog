@@ -46,9 +46,14 @@ data class Vehicle(
     /** Só os dígitos: 11, com zeros à esquerda. */
     val renavam: String? = null,
     val chassis: String? = null,
+    /** Data da compra: com [initialOdometerKm], é a base do "quanto rodei". Banco 5, backup formato 6. */
+    val purchasedOn: LocalDate? = null,
 )
 
-/** Uma leitura do painel feita à mão. Serviços e abastecimentos têm o próprio km. */
+/**
+ * Uma leitura do painel feita à mão, ou de um documento (ex.: vistoria do
+ * DETRAN). Serviços e abastecimentos têm o próprio km.
+ */
 @Serializable
 @Entity(
     tableName = "odometer_reading",
@@ -65,6 +70,8 @@ data class OdometerReading(
     val vehicleId: Long,
     val date: LocalDate,
     val km: Int,
+    /** De onde veio, quando não foi o painel: "Vistoria do DETRAN". Banco 5, backup formato 6. */
+    val note: String? = null,
 )
 
 @Serializable

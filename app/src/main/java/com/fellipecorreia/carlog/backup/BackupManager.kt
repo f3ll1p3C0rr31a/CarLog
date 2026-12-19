@@ -81,8 +81,9 @@ object BackupCodec {
      * 3 (v0.3.0): abastecimentos e fotos; o arquivo passa a ser um .zip.
      * 4 (v0.4.0): dados do documento no veículo. A 0.3.0 os ignoraria em silêncio.
      * 5 (v0.5.0): habilitações (CNH), com o arquivo de cada uma.
+     * 6 (v0.6.0): data da compra no veículo e observação na leitura de km.
      */
-    const val FORMAT = 5
+    const val FORMAT = 6
 
     const val NOT_A_BACKUP = "O arquivo não é um backup do CarLog."
 

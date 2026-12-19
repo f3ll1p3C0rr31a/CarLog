@@ -10,6 +10,7 @@ import com.fellipecorreia.carlog.data.db.ServiceRecord
 import com.fellipecorreia.carlog.data.db.Vehicle
 import com.fellipecorreia.carlog.data.db.VehicleType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,9 +20,12 @@ class BackupCodecTest {
     private val sample = BackupData(
         exportedAt = "2026-12-17T12:00:00Z",
         vehicles = listOf(
-            Vehicle(id = 1, type = VehicleType.MOTORCYCLE, brand = "Marca", model = "Modelo", year = 2021, fuel = FuelType.GASOLINE, initialOdometerKm = 17_000),
+            Vehicle(id = 1, type = VehicleType.MOTORCYCLE, brand = "Marca", model = "Modelo", year = 2021, fuel = FuelType.GASOLINE, initialOdometerKm = 17_000, purchasedOn = LocalDate.of(2024, 12, 30)),
         ),
-        odometerReadings = listOf(OdometerReading(id = 1, vehicleId = 1, date = LocalDate.of(2026, 12, 1), km = 33_000)),
+        odometerReadings = listOf(
+            OdometerReading(id = 1, vehicleId = 1, date = LocalDate.of(2026, 12, 1), km = 33_000),
+            OdometerReading(id = 2, vehicleId = 1, date = LocalDate.of(2025, 1, 13), km = 17_808, note = "Vistoria do DETRAN"),
+        ),
         services = listOf(
             ServiceRecord(id = 1, vehicleId = 1, date = LocalDate.of(2026, 12, 17), odometerKm = 33_651, category = ServiceCategory.OIL, title = "Troca de óleo", laborCents = 3_000),
         ),
@@ -44,6 +48,20 @@ class BackupCodecTest {
     fun `campo desconhecido de versao futura e ignorado`() {
         val withExtra = BackupCodec.encode(sample).replaceFirst("{", "{\n  \"campoNovo\": 1,")
         assertEquals(sample, BackupCodec.decode(withExtra))
+    }
+
+    @Test
+    fun `backup do formato 5 chega sem data da compra e sem observacao`() {
+        val old = """
+            {"app": "CarLog", "format": 5, "exportedAt": "2026-12-17T12:00:00Z",
+             "vehicles": [{"id": 1, "type": "CAR", "brand": "Marca", "model": "Modelo", "initialOdometerKm": 176218}],
+             "odometerReadings": [{"id": 1, "vehicleId": 1, "date": "2026-12-01", "km": 180000}],
+             "services": [], "parts": [], "plans": [], "servicePlans": []}
+        """.trimIndent()
+        val data = BackupCodec.decode(old)
+        assertEquals(176_218, data.vehicles.single().initialOdometerKm)
+        assertNull(data.vehicles.single().purchasedOn)
+        assertNull(data.odometerReadings.single().note)
     }
 
     @Test

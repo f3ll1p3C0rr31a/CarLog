@@ -22,6 +22,7 @@ object Notifications {
 
     /** Ids fixos; os das CNHs vão de 100 a 999, e os dos planos começam em 1.000. */
     const val ID_BACKUP_FAILED = 1
+    const val ID_SERVER_FAILED = 2
     fun planNotificationId(planId: Long): Int = 1_000 + planId.toInt()
     fun licenseNotificationId(licenseId: Long): Int = 100 + licenseId.toInt()
 
@@ -33,7 +34,7 @@ object Notifications {
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_BACKUP, "Backup automático", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Aviso quando o backup automático não consegue gravar." },
+                .apply { description = "Aviso quando o backup automático ou a cópia no servidor não consegue gravar." },
         )
     }
 

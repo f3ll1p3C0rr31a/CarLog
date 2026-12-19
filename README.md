@@ -3,11 +3,16 @@
 App Android pessoal para controlar a manutenção de carros e motos: trocas de
 óleo, pneus, revisões, peças trocadas, abastecimentos e gastos.
 
-- Os dados ficam **só no celular** (sem servidor, sem conta), com backup
-  automático diário num arquivo `.zip` (dados + anexos) na pasta que você escolher.
+- Os dados ficam no celular, sem conta e sem serviço de terceiros. A cópia de
+  segurança vai para o **seu** Nextcloud (WebDAV, de preferência pela rede de
+  casa ou pelo Tailscale): um backup `.zip` por dia, e cada documento como
+  arquivo comum, para abrir mesmo sem o celular. Também dá para gravar o
+  backup diário numa pasta do celular.
+- Nada vai para o backup do Android no Google.
 - Manutenções com peças, notas e recibos anexados (foto ou PDF); documentos do
-  veículo; lembretes por km ou data, com notificação; abastecimentos e consumo;
-  relatórios de gastos e exportação para planilha.
+  veículo; km rodados desde a compra; lembretes por km ou data, com
+  notificação; abastecimentos e consumo; relatórios de gastos e exportação
+  para planilha.
 - Kotlin + Jetpack Compose (Material 3).
 - Plano e modelo de dados: [`docs/PLANO.md`](docs/PLANO.md).
 

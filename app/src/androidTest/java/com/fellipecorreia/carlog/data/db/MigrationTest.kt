@@ -112,6 +112,43 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migra4para5MantendoOsDados() {
+        helper.createDatabase(DB, 4).use { db ->
+            db.execSQL(
+                "INSERT INTO vehicle (id, type, brand, model, year, fuel, initialOdometerKm, renavam) " +
+                    "VALUES (1, 'MOTORCYCLE', 'Marca', 'Modelo', 2021, 'GASOLINE', 17000, '01234567890')",
+            )
+            db.execSQL("INSERT INTO odometer_reading (id, vehicleId, date, km) VALUES (1, 1, 20805, 33700)")
+            db.execSQL(
+                "INSERT INTO driver_license (holder, expiresOn) VALUES ('Titular', 23153)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB, 5, true).use { db ->
+            db.query("SELECT initialOdometerKm, renavam, purchasedOn FROM vehicle").use {
+                it.moveToFirst()
+                assertEquals(17000, it.getInt(0))
+                assertEquals("01234567890", it.getString(1))
+                assertTrue(it.isNull(2)) // a coluna nova chega vazia
+            }
+            db.query("SELECT km, note FROM odometer_reading").use {
+                it.moveToFirst()
+                assertEquals(33700, it.getInt(0))
+                assertTrue(it.isNull(1))
+            }
+            db.query("SELECT COUNT(*) FROM driver_license").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+            db.execSQL("UPDATE vehicle SET purchasedOn = 20087 WHERE id = 1")
+            db.execSQL(
+                "INSERT INTO odometer_reading (vehicleId, date, km, note) VALUES (1, 20101, 17808, 'Vistoria do DETRAN')",
+            )
+            db.query("SELECT note FROM odometer_reading WHERE km = 17808").use {
+                it.moveToFirst()
+                assertEquals("Vistoria do DETRAN", it.getString(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }
